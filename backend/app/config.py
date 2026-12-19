@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     """App settings, loaded from environment variables or the .env file."""
 
     gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.6-flash"
     database_url: str = "sqlite:///./data/app.db"
     allowed_origins: str = "http://localhost:5173"
 
