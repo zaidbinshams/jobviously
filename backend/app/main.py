@@ -1,0 +1,27 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+
+settings = get_settings()
+
+app = FastAPI(
+    title="Jobviously API",
+    description="Analyze how your resume matches a job description, "
+    "then tailor it without inventing anything.",
+    version="0.1.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/api/health", tags=["system"])
+def health() -> dict[str, str]:
+    """Used to check that the API is up (also handy for hosting platforms)."""
+    return {"status": "ok", "app": "Jobviously"}
