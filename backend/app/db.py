@@ -29,7 +29,10 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
     """Open a connection, creating the data folder if needed."""
     path = path or get_db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    # check_same_thread=False: FastAPI may open the connection in one worker
+    # thread and use it in another. Each request gets its own connection and
+    # uses it one step at a time, so this is safe.
+    conn = sqlite3.connect(path, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
