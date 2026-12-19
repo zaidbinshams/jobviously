@@ -1,15 +1,27 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.db import init_db
 
 settings = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Runs once when the server starts.
+    init_db()
+    yield
+
 
 app = FastAPI(
     title="Jobviously API",
     description="Analyze how your resume matches a job description, "
     "then tailor it without inventing anything.",
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
