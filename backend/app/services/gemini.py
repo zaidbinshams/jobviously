@@ -3,8 +3,14 @@
 The LLM proposes, our code verifies: Gemini is asked for JSON matching a
 schema, and the reply is then re-validated with Pydantic. If the reply does not
 validate, it gets one more try with the validation errors fed back.
+
+Gemini itself can be busy or rate limited. Transient server errors are retried
+with a growing wait, and if a model keeps failing the next model in the fallback chain
+(GEMINI_FALLBACK_MODELS) is tried.
 """
 
+import logging
+import time
 from functools import lru_cache
 from typing import TypeVar
 
@@ -16,10 +22,15 @@ from pydantic import BaseModel, ValidationError
 
 from app.config import get_settings
 
+logger = logging.getLogger("jobviously.gemini")
+
 T = TypeVar("T", bound=BaseModel)
 
 MAX_ATTEMPTS = 2  # first try + one retry with the errors fed back
 TIMEOUT_MS = 60_000  # give up on a single Gemini call after 60 seconds
+SERVER_ERROR_RETRIES = 2  # extra tries on the same model after a 500/502/503
+RETRY_DELAY_S = 1.5
+HARD_FAILURES = (400, 401, 403)  # our request or key is wrong: no model will help
 
 
 class GeminiError(Exception):
@@ -51,29 +62,91 @@ def _call_gemini(
     contents: str,
     config: types.GenerateContentConfig,
 ) -> str:
-    """One request to Gemini. Returns the reply text ('' if there was none)."""
-    try:
-        response = client.models.generate_content(
-            model=get_settings().gemini_model,
-            contents=contents,
-            config=config,
-        )
-    except errors.APIError as exc:
-        if exc.code == 429:
-            raise GeminiError(
-                "Gemini's free-tier rate limit was reached. "
-                "Wait a minute and try again.",
-                429,
-            ) from exc
-        if exc.code in (400, 401, 403, 404):
-            raise GeminiError(
-                "Gemini rejected the request. Check the API key and model name.",
-                502,
-            ) from exc
-        raise GeminiError("Gemini had a problem. Please try again.", 502) from exc
-    except Exception as exc:  # timeouts, network errors...
-        raise GeminiError("Could not reach Gemini. Please try again.", 502) from exc
-    return response.text or ""
+    """Ask Gemini, walking down the model chain if a model keeps failing.
+
+    Returns the reply text ('' if there was none). Every failure is logged with
+    its real HTTP status, because the message shown to the user is deliberately
+    short.
+    """
+    models = get_settings().gemini_models
+    last_error: GeminiError | None = None
+
+    for model in models:
+        for attempt in range(1 + SERVER_ERROR_RETRIES):
+            try:
+                response = client.models.generate_content(
+                    model=model, contents=contents, config=config
+                )
+            except errors.APIError as exc:
+                code = exc.code
+                logger.warning(
+                    "Gemini call failed: model=%s attempt=%d http=%s status=%s "
+                    "message=%s",
+                    model,
+                    attempt + 1,
+                    code,
+                    exc.status,
+                    exc.message,
+                )
+                if code in HARD_FAILURES:
+                    raise GeminiError(
+                        f"Gemini rejected the request (HTTP {code}). "
+                        "Check the API key.",
+                        502,
+                    ) from exc
+                if code == 429:
+                    last_error = GeminiError(
+                        "Gemini's free-tier rate limit was reached. "
+                        "Wait a minute and try again.",
+                        429,
+                    )
+                    break  # this model's quota is used up: try the next model
+                if code == 404:
+                    last_error = GeminiError(
+                        f"Gemini could not find the model '{model}'. "
+                        "Check GEMINI_MODEL and GEMINI_FALLBACK_MODELS.",
+                        502,
+                    )
+                    break
+                if code == 504:
+                    last_error = GeminiError(
+                        "Gemini took too long to answer (HTTP 504). "
+                        "Please try again.",
+                        504,
+                    )
+                    break  # retrying the same model would hit the same deadline
+                if code >= 500:
+                    last_error = GeminiError(
+                        f"Gemini is temporarily unavailable (HTTP {code}). "
+                        "Please try again in a minute.",
+                        503,
+                    )
+                    if attempt < SERVER_ERROR_RETRIES:
+                        time.sleep(RETRY_DELAY_S * 2**attempt)
+                        continue
+                    break
+                last_error = GeminiError(
+                    f"Gemini returned an unexpected error (HTTP {code}).", 502
+                )
+                break
+            except Exception as exc:  # timeouts, network errors...
+                logger.warning(
+                    "Gemini call failed: model=%s attempt=%d error=%s: %s",
+                    model,
+                    attempt + 1,
+                    type(exc).__name__,
+                    exc,
+                )
+                last_error = GeminiError(
+                    "Could not reach Gemini. Please try again.", 502
+                )
+                break
+            else:
+                if model != models[0]:
+                    logger.warning("Answered by fallback model %s", model)
+                return response.text or ""
+
+    raise last_error  # the loop only ends after a failure, so this is set
 
 
 def _describe(exc: ValidationError) -> str:
