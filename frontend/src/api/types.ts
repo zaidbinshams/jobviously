@@ -1,0 +1,155 @@
+// Types for the data the backend sends and receives.
+//
+// They mirror the Pydantic models in backend/app/schemas/profile.py. Because the
+// types are written by hand, src/api/types.test.ts compares the field names below
+// with docs/openapi.json (generated from the backend), so a mismatch fails a test
+// instead of surfacing later as a confusing bug.
+
+export type Source = 'resume' | 'user_added'
+
+type Item = {
+    id: string
+    source: Source
+}
+
+export type Link = {
+    label: string
+    url: string
+}
+
+export type Bullet = Item & {
+    text: string
+}
+
+export type Contact = {
+    name: string
+    email: string
+    phone: string
+    location: string
+    links: Link[]
+}
+
+export type Education = Item & {
+    institution: string
+    degree: string
+    start: string
+    end: string
+    grade: string
+}
+
+/** Used for `experience`, `additional_experience` and `leadership`. */
+export type Experience = Item & {
+    company: string
+    role: string
+    location: string
+    start: string
+    end: string
+    bullets: Bullet[]
+}
+
+export type Project = Item & {
+    name: string
+    tech: string[]
+    links: Link[]
+    bullets: Bullet[]
+}
+
+export type Skill = Item & {
+    name: string
+}
+
+export type SkillGroup = Item & {
+    category: string
+    skills: Skill[]
+}
+
+export type Achievement = Item & {
+    text: string
+}
+
+export type Certification = Item & {
+    name: string
+    issuer: string
+    date: string
+    link: string
+}
+
+export type Profile = {
+    contact: Contact
+    education: Education[]
+    experience: Experience[]
+    additional_experience: Experience[]
+    leadership: Experience[]
+    projects: Project[]
+    skill_groups: SkillGroup[]
+    achievements: Achievement[]
+    certifications: Certification[]
+}
+
+// `Record<keyof T, true>` makes TypeScript insist that every field of the type is
+// listed here, and nothing else. The test then checks these lists against the API.
+export const SCHEMA_FIELDS = {
+    Profile: {
+        contact: true,
+        education: true,
+        experience: true,
+        additional_experience: true,
+        leadership: true,
+        projects: true,
+        skill_groups: true,
+        achievements: true,
+        certifications: true,
+    } satisfies Record<keyof Profile, true>,
+    Contact: {
+        name: true,
+        email: true,
+        phone: true,
+        location: true,
+        links: true,
+    } satisfies Record<keyof Contact, true>,
+    Link: { label: true, url: true } satisfies Record<keyof Link, true>,
+    Bullet: { id: true, source: true, text: true } satisfies Record<keyof Bullet, true>,
+    Education: {
+        id: true,
+        source: true,
+        institution: true,
+        degree: true,
+        start: true,
+        end: true,
+        grade: true,
+    } satisfies Record<keyof Education, true>,
+    Experience: {
+        id: true,
+        source: true,
+        company: true,
+        role: true,
+        location: true,
+        start: true,
+        end: true,
+        bullets: true,
+    } satisfies Record<keyof Experience, true>,
+    Project: {
+        id: true,
+        source: true,
+        name: true,
+        tech: true,
+        links: true,
+        bullets: true,
+    } satisfies Record<keyof Project, true>,
+    Skill: { id: true, source: true, name: true } satisfies Record<keyof Skill, true>,
+    SkillGroup: {
+        id: true,
+        source: true,
+        category: true,
+        skills: true,
+    } satisfies Record<keyof SkillGroup, true>,
+    Achievement: { id: true, source: true, text: true } satisfies Record<keyof Achievement, true>,
+    Certification: {
+        id: true,
+        source: true,
+        name: true,
+        issuer: true,
+        date: true,
+        link: true,
+    } satisfies Record<keyof Certification, true>,
+} as const
