@@ -1,4 +1,8 @@
+import DraftReview from './components/DraftReview.tsx'
+import ImportPanel from './components/ImportPanel.tsx'
+import ProfileView from './components/ProfileView.tsx'
 import { useApiHealth } from './hooks/useApiHealth.ts'
+import { useProfileWorkspace, type Workspace } from './hooks/useProfileWorkspace.ts'
 
 const STATUS_TEXT = {
   checking: 'Checking the server…',
@@ -6,8 +10,75 @@ const STATUS_TEXT = {
   unreachable: "Can't reach the server",
 } as const
 
+function Screen({ workspace }: { workspace: Workspace }) {
+  const { load, saved, importState, saveState } = workspace
+
+  if (load.status === 'loading') {
+    return (
+      <article className="sheet">
+        <p className="sheet-lead">Loading your profile…</p>
+      </article>
+    )
+  }
+
+  if (load.status === 'failed') {
+    return (
+      <article className="sheet">
+        <h1 className="sheet-title">Couldn’t load your profile</h1>
+        <p className="sheet-lead">{load.message}</p>
+        <div className="screen-actions">
+          <button className="button" type="button" onClick={workspace.retryLoad}>
+            Try again
+          </button>
+        </div>
+      </article>
+    )
+  }
+
+  if (importState.status === 'draft') {
+    return (
+      <DraftReview
+        fileName={importState.fileName}
+        profile={importState.profile}
+        warnings={importState.warnings}
+        saveState={saveState}
+        onSave={workspace.saveDraft}
+        onDiscard={workspace.backToProfile}
+      />
+    )
+  }
+
+  if (saved === null || importState.status !== 'idle') {
+    return (
+      <ImportPanel
+        variant={saved === null ? 'first' : 'replace'}
+        workingOn={importState.status === 'working' ? importState.fileName : undefined}
+        error={importState.status === 'failed' ? importState.message : undefined}
+        onFile={workspace.startImport}
+        onCancel={saved === null ? undefined : workspace.backToProfile}
+      />
+    )
+  }
+
+  return (
+    <article className="sheet">
+      <h1 className="sheet-title">Your profile</h1>
+      <p className="sheet-lead">
+        Every resume Jobviously makes is built only from what is saved here.
+      </p>
+      <div className="screen-actions">
+        <button className="button button--quiet" type="button" onClick={workspace.chooseImport}>
+          Import a different resume
+        </button>
+      </div>
+      <ProfileView profile={saved} />
+    </article>
+  )
+}
+
 export default function App() {
   const { status, recheck } = useApiHealth()
+  const workspace = useProfileWorkspace()
 
   return (
     <>
@@ -15,35 +86,25 @@ export default function App() {
         <a className="wordmark" href="/">
           Jobviously
         </a>
+        <p className="status-line" role="status" data-state={status}>
+          <span className="status-dot" aria-hidden="true" />
+          {STATUS_TEXT[status]}
+        </p>
       </header>
 
       <main className="desk">
-        <article className="sheet">
-          <h1 className="sheet-title">A resume that fits each job.</h1>
-          <p className="sheet-lead">
-            Paste a job description, see how you match, and get a one-page resume
-            tailored to it. Everything on it comes from your own profile.
-          </p>
-
-          <section className="status" aria-label="Server connection">
-            <p className="status-line" role="status" data-state={status}>
-              <span className="status-dot" aria-hidden="true" />
-              {STATUS_TEXT[status]}
+        {status === 'unreachable' && (
+          <div className="banner">
+            <p className="banner-text">
+              Start it from the backend folder with <code>uvicorn app.main:app --reload</code>, then
+              check again.
             </p>
-
-            {status === 'unreachable' && (
-              <>
-                <p className="status-hint">
-                  Start it from the backend folder with{' '}
-                  <code>uvicorn app.main:app --reload</code>, then check again.
-                </p>
-                <button className="button" type="button" onClick={recheck}>
-                  Check again
-                </button>
-              </>
-            )}
-          </section>
-        </article>
+            <button className="button" type="button" onClick={recheck}>
+              Check again
+            </button>
+          </div>
+        )}
+        <Screen workspace={workspace} />
       </main>
     </>
   )
