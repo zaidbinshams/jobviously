@@ -1,0 +1,214 @@
+/*
+  Jobviously base styles (plain CSS).
+
+  The idea: a quiet desk with a sheet of paper on it. Resumes are documents, so
+  the working surface is a sheet, and the interface around it stays out of the
+  way. The highlighter yellow is reserved for "what changed" (the wordmark, and
+  later the diff view), so it keeps its meaning.
+*/
+
+:root {
+  color-scheme: light dark;
+
+  /* Colour */
+  --desk: #e7ebf0;
+  --paper: #ffffff;
+  --paper-edge: #c9d1dc;
+  --ink: #17202b;
+  --ink-soft: #566274;
+  --accent: #2748d8;
+  --accent-ink: #ffffff;
+  --marker: #ffe066;
+  --ok: #1b7f4b;
+  --bad: #b3321f;
+
+  /* Type */
+  --font-ui: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-doc: 'Newsreader', Georgia, 'Times New Roman', serif;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --desk: #0f141b;
+    --paper: #19212c;
+    --paper-edge: #2b3646;
+    --ink: #e8edf3;
+    --ink-soft: #9ba8ba;
+    --accent: #8ea5ff;
+    --accent-ink: #0f1530;
+    --marker: rgba(233, 201, 63, 0.38);
+    --ok: #5bd08f;
+    --bad: #ff8a78;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--desk);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* Header */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  padding: var(--space-5) clamp(1rem, 4vw, 2rem) 0;
+}
+
+.wordmark {
+  font-family: var(--font-doc);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-decoration: none;
+  /* The highlighter swipe behind the lower part of the letters. */
+  background: linear-gradient(transparent 62%, var(--marker) 62%);
+  padding: 0 0.15em;
+  margin-left: -0.15em;
+}
+
+/* Desk and sheet */
+
+.desk {
+  isolation: isolate;
+  padding: clamp(1.5rem, 6vw, 4rem) clamp(1rem, 4vw, 2rem) 4rem;
+}
+
+.sheet {
+  position: relative;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 5vw, 3rem);
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+}
+
+/* A second sheet peeking out underneath: later, the saved versions. */
+.sheet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: 4px;
+  transform: translate(0.5rem, 0.5rem) rotate(0.6deg);
+}
+
+.sheet-title {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-doc);
+  font-size: clamp(1.75rem, 4.5vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.sheet-lead {
+  max-width: 34rem;
+  margin: 0;
+  font-size: 1.0625rem;
+  color: var(--ink-soft);
+}
+
+/* Server status */
+
+.status {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--paper-edge);
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-weight: 500;
+}
+
+.status-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  border: 2px solid var(--ink-soft);
+}
+
+.status-line[data-state='connected'] .status-dot {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.status-line[data-state='unreachable'] .status-dot {
+  background: var(--bad);
+  border-color: var(--bad);
+}
+
+.status-hint {
+  max-width: 34rem;
+  margin: var(--space-3) 0 var(--space-4);
+  color: var(--ink-soft);
+}
+
+/* Buttons */
+
+.button {
+  min-height: 2.75rem;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover {
+  filter: brightness(1.08);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition: filter 120ms ease;
+  }
+}
