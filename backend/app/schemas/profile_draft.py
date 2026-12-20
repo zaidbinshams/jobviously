@@ -66,6 +66,10 @@ class DraftCertification(_Draft):
     name: str
     issuer: str = Field(description='Issuing organisation as written, or "".')
     date: str = Field(description='Date as written, or "".')
+    link: str = Field(
+        description="Link to the certificate, only from the provided hidden-links "
+        'list or a URL visible in the text, or "".'
+    )
 
 
 class ProfileDraft(_Draft):

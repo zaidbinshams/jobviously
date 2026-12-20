@@ -92,6 +92,7 @@ class Certification(_Item):
     name: str
     issuer: str = ""
     date: str = ""
+    link: str = ""  # e.g. a link to the certificate
 
 
 class Profile(BaseModel):

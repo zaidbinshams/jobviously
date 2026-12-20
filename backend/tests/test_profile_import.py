@@ -54,6 +54,11 @@ LINKS = [
         text="Live",
         line="Todo Tracker | TypeScript, React | GitHub | Live",
     ),
+    PdfLink(
+        url="https://drive.example.com/cert-123",
+        text="Cloud Basics - Example Academy",
+        line="Cloud Basics - Example Academy",
+    ),
 ]
 
 
@@ -146,7 +151,12 @@ def good_draft() -> ProfileDraft:
         ],
         skill_groups=[{"category": "Languages", "skills": ["Python", "TypeScript"]}],
         certifications=[
-            {"name": "Cloud Basics", "issuer": "Example Academy", "date": ""}
+            {
+                "name": "Cloud Basics",
+                "issuer": "Example Academy",
+                "date": "",
+                "link": "https://drive.example.com/cert-123",
+            }
         ],
     )
 
@@ -178,6 +188,11 @@ def test_sections_stay_separate():
     assert [e.company for e in profile.additional_experience] == ["Daily Blog"]
     assert [e.role for e in profile.leadership] == ["Co-Lead"]
     assert [c.name for c in profile.certifications] == ["Cloud Basics"]
+
+
+def test_certificate_link_is_kept():
+    certificate = to_profile(good_draft()).certifications[0]
+    assert certificate.link == "https://drive.example.com/cert-123"
 
 
 def test_dates_keep_start_and_end_separate():
@@ -267,6 +282,14 @@ def test_hidden_link_from_the_pdf_is_accepted_and_an_invented_one_is_flagged():
     assert "someone-else" in warnings[0]
 
 
+def test_invented_certificate_link_is_flagged():
+    draft = good_draft()
+    draft.certifications[0].link = "https://example.com/made-up-certificate"
+    warnings = find_unsupported(draft, RESUME_TEXT, LINKS)
+    assert len(warnings) == 1
+    assert "made-up-certificate" in warnings[0]
+
+
 def test_visible_url_without_scheme_is_accepted_with_scheme_added():
     # The resume shows "github.com/janedoe"; the draft says "https://...".
     draft = good_draft()
@@ -276,7 +299,9 @@ def test_visible_url_without_scheme_is_accepted_with_scheme_added():
         "https://github.com/janedoe/todo",
         "Project link (Todo Tracker) not found in your resume: "
         "https://todo.example.com",
-    ]  # only the hidden project links are unsupported once `links` is empty
+        "Certification link not found in your resume: "
+        "https://drive.example.com/cert-123",
+    ]  # only the hidden links are unsupported once `links` is empty
 
 
 # --- the Gemini call ---
