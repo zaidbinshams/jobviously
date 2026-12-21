@@ -20,6 +20,12 @@ export type SaveState =
   | { status: 'saving' }
   | { status: 'failed'; message: string }
 
+export type EditState =
+  | { status: 'idle' }
+  | { status: 'editing' }
+  | { status: 'saving' }
+  | { status: 'failed'; message: string }
+
 /**
  * Everything the main screen needs: the saved profile, and the import -> review -> save flow.
  * The draft is kept apart from the saved profile until the user chooses to save it.
@@ -30,6 +36,7 @@ export function useProfileWorkspace() {
   const [saved, setSaved] = useState<Profile | null>(null)
   const [importState, setImportState] = useState<ImportState>({ status: 'idle' })
   const [saveState, setSaveState] = useState<SaveState>({ status: 'idle' })
+  const [editState, setEditState] = useState<EditState>({ status: 'idle' })
   const importAbort = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -105,7 +112,38 @@ export function useProfileWorkspace() {
       })
   }
 
-  return { load, retryLoad, saved, importState, saveState, startImport, chooseImport, backToProfile, saveDraft }
+  const startEdit = () => setEditState({ status: 'editing' })
+
+  const cancelEdit = () => setEditState({ status: 'idle' })
+
+  /** Save the edited profile. On failure the editor stays open so nothing typed is lost. */
+  const saveEdits = (profile: Profile) => {
+    setEditState({ status: 'saving' })
+    saveProfile(profile)
+      .then((stored) => {
+        setSaved(stored)
+        setEditState({ status: 'idle' })
+      })
+      .catch((error: unknown) => {
+        setEditState({ status: 'failed', message: describeError(error) })
+      })
+  }
+
+  return {
+    load,
+    retryLoad,
+    saved,
+    importState,
+    saveState,
+    editState,
+    startImport,
+    chooseImport,
+    backToProfile,
+    saveDraft,
+    startEdit,
+    cancelEdit,
+    saveEdits,
+  }
 }
 
 export type Workspace = ReturnType<typeof useProfileWorkspace>

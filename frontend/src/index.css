@@ -112,6 +112,9 @@ code {
 
 .desk {
   isolation: isolate;
+  /* The tilted sheet behind the page can stick out a little on very tall pages. `clip`
+     (unlike `hidden`) does not turn this into a scroll container, so sticky bars keep working. */
+  overflow-x: clip;
   padding: clamp(1.5rem, 6vw, 4rem) clamp(1rem, 4vw, 2rem) 4rem;
 }
 
@@ -495,4 +498,203 @@ code {
     grid-template-columns: 1fr;
     gap: 0;
   }
+}
+
+/* Profile editor */
+
+.editor {
+  margin-top: var(--space-5);
+}
+
+.editor-section {
+  margin-top: var(--space-6);
+}
+
+.editor-section:first-child {
+  margin-top: 0;
+}
+
+.editor-section-title {
+  margin: 0;
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--paper-edge);
+  font-family: var(--font-doc);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.field input,
+.field textarea,
+.move-select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--paper-edge);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field input:hover,
+.field textarea:hover {
+  border-color: var(--ink-soft);
+}
+
+.field-hint {
+  font-size: 0.8125rem;
+  color: var(--ink-soft);
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0 var(--space-4);
+}
+
+.entry {
+  min-width: 0;
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  border: 1px solid var(--paper-edge);
+  border-radius: 6px;
+}
+
+.entry legend {
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+
+.entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--paper-edge);
+}
+
+.move-select {
+  width: auto;
+  min-height: 2.25rem;
+  padding-block: var(--space-1);
+  font-size: 0.9rem;
+}
+
+.subsection {
+  margin-top: var(--space-3);
+}
+
+.row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.row > .field,
+.row > .field-row {
+  flex: 1;
+}
+
+.row > .button {
+  margin-bottom: 0.1rem;
+}
+
+.add-button {
+  margin-top: var(--space-3);
+}
+
+.button--danger {
+  background: transparent;
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.button--danger:hover {
+  filter: none;
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+}
+
+.button--small {
+  min-height: 2.25rem;
+  padding: 0 var(--space-4);
+  font-size: 0.9rem;
+}
+
+.editor-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding: var(--space-3) 0;
+  background: var(--paper);
+  border-top: 1px solid var(--paper-edge);
+}
+
+.editor-status {
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 34rem) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Confirmation dialog */
+
+.dialog {
+  width: calc(100% - 2rem);
+  max-width: 26rem;
+  padding: var(--space-5);
+  border: 1px solid var(--paper-edge);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(15 20 27 / 0.55);
+}
+
+.dialog h2 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-doc);
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.dialog p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
 }

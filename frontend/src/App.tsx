@@ -1,5 +1,6 @@
 import DraftReview from './components/DraftReview.tsx'
 import ImportPanel from './components/ImportPanel.tsx'
+import ProfileEditor from './components/ProfileEditor.tsx'
 import ProfileView from './components/ProfileView.tsx'
 import { useApiHealth } from './hooks/useApiHealth.ts'
 import { useProfileWorkspace, type Workspace } from './hooks/useProfileWorkspace.ts'
@@ -11,7 +12,7 @@ const STATUS_TEXT = {
 } as const
 
 function Screen({ workspace }: { workspace: Workspace }) {
-  const { load, saved, importState, saveState } = workspace
+  const { load, saved, importState, saveState, editState } = workspace
 
   if (load.status === 'loading') {
     return (
@@ -60,6 +61,22 @@ function Screen({ workspace }: { workspace: Workspace }) {
     )
   }
 
+  if (editState.status !== 'idle') {
+    return (
+      <article className="sheet">
+        <h1 className="sheet-title">Edit your profile</h1>
+        <p className="sheet-lead">Changes are saved only when you choose Save changes.</p>
+        <ProfileEditor
+          initial={saved}
+          saving={editState.status === 'saving'}
+          error={editState.status === 'failed' ? editState.message : undefined}
+          onSave={workspace.saveEdits}
+          onCancel={workspace.cancelEdit}
+        />
+      </article>
+    )
+  }
+
   return (
     <article className="sheet">
       <h1 className="sheet-title">Your profile</h1>
@@ -67,6 +84,9 @@ function Screen({ workspace }: { workspace: Workspace }) {
         Every resume Jobviously makes is built only from what is saved here.
       </p>
       <div className="screen-actions">
+        <button className="button" type="button" onClick={workspace.startEdit}>
+          Edit profile
+        </button>
         <button className="button button--quiet" type="button" onClick={workspace.chooseImport}>
           Import a different resume
         </button>

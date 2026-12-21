@@ -208,3 +208,57 @@ describe('importing a resume', () => {
     expect(screen.getByRole('button', { name: 'Save profile' })).toBeEnabled()
   })
 })
+
+describe('editing the saved profile', () => {
+  it('saves a change and shows the updated profile', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({
+      'GET /api/profile': () => jsonResponse(sampleProfile),
+      'PUT /api/profile': ({ body }) => jsonResponse(JSON.parse(body as string)),
+    })
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit profile' }))
+    expect(screen.getByRole('heading', { name: 'Edit your profile' })).toBeInTheDocument()
+
+    const name = screen.getByLabelText('Full name')
+    await user.clear(name)
+    await user.type(name, 'Ada King')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument()
+    expect(screen.getByText('Ada King')).toBeInTheDocument()
+    const put = api.calls.find((call) => call.method === 'PUT')
+    expect(JSON.parse(put?.body as string).contact.name).toBe('Ada King')
+  })
+
+  it('stays in the editor with the typed text when saving fails', async () => {
+    const user = userEvent.setup()
+    mockApi({
+      'GET /api/profile': () => jsonResponse(sampleProfile),
+      'PUT /api/profile': () => jsonResponse({ detail: 'Database is locked.' }, 500),
+    })
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit profile' }))
+    await user.type(screen.getByLabelText('Full name'), ' King')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database is locked.')
+    expect(screen.getByLabelText('Full name')).toHaveValue('Ada Lovelace King')
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled()
+  })
+
+  it('cancelling leaves the saved profile as it was', async () => {
+    const user = userEvent.setup()
+    const api = mockApi({ 'GET /api/profile': () => jsonResponse(sampleProfile) })
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: 'Edit profile' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument()
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(api.calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+})
