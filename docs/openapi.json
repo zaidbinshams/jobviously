@@ -316,6 +316,49 @@
         "title": "Job",
         "type": "object"
       },
+      "JobAnalysis": {
+        "properties": {
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "keywords": {
+            "items": {
+              "$ref": "#/components/schemas/KeywordMatch"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
+          "matched_count": {
+            "title": "Matched Count",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "total_count": {
+            "title": "Total Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "score",
+          "keywords",
+          "matched_count",
+          "total_count"
+        ],
+        "title": "JobAnalysis",
+        "type": "object"
+      },
       "JobInput": {
         "additionalProperties": false,
         "description": "What the user sends when saving or editing a job.",
@@ -380,6 +423,47 @@
           "updated_at"
         ],
         "title": "JobSummary",
+        "type": "object"
+      },
+      "KeywordMatch": {
+        "description": "One skill the job description asks for, and whether the profile shows it.",
+        "properties": {
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "importance": {
+            "enum": [
+              "required",
+              "preferred"
+            ],
+            "title": "Importance",
+            "type": "string"
+          },
+          "in_profile": {
+            "title": "In Profile",
+            "type": "boolean"
+          },
+          "mentions": {
+            "title": "Mentions",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "importance",
+          "mentions",
+          "in_profile",
+          "evidence"
+        ],
+        "title": "KeywordMatch",
         "type": "object"
       },
       "Link": {
@@ -979,6 +1063,59 @@
           }
         },
         "summary": "Update Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/analysis": {
+      "get": {
+        "description": "Compare the saved profile with this job: match score, and which skills are found or missing.",
+        "operationId": "analyze_api_jobs__job_id__analysis_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAnalysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze",
         "tags": [
           "jobs"
         ]

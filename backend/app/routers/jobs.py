@@ -1,8 +1,10 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from app.deps import Conn, SessionId
+from app.schemas.analysis import JobAnalysis
 from app.schemas.jobs import MAX_JOBS_PER_SESSION, Job, JobInput, JobSummary
-from app.services import job_store
+from app.services import job_store, profile_store
+from app.services.matching import analyze_job
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -52,3 +54,18 @@ def delete_job(job_id: str, session_id: SessionId, conn: Conn) -> Response:
     if not job_store.delete_job(conn, session_id, job_id):
         raise NOT_FOUND
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{job_id}/analysis", response_model=JobAnalysis)
+def analyze(job_id: str, session_id: SessionId, conn: Conn) -> JobAnalysis:
+    """Compare the saved profile with this job: match score, and which skills are found or missing."""
+    job = job_store.get_job(conn, session_id, job_id)
+    if job is None:
+        raise NOT_FOUND
+    profile = profile_store.get_profile(conn, session_id)
+    if profile is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Import and save your profile first, then analyze a job.",
+        )
+    return analyze_job(profile, job)
