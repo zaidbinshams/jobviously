@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import App from './App.tsx'
@@ -260,5 +260,28 @@ describe('editing the saved profile', () => {
     expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(api.calls.some((call) => call.method === 'PUT')).toBe(false)
+  })
+})
+
+describe('App navigation', () => {
+  it('switches between Profile and Jobs without losing the other tab', async () => {
+    const user = userEvent.setup()
+    mockApi()
+    render(<App />)
+
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('button', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
+
+    await user.click(within(nav).getByRole('button', { name: 'Jobs' }))
+    expect(within(nav).getByRole('button', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { name: 'Jobs' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Add a job' }))
+    await user.type(screen.getByLabelText('Job title'), 'Half typed')
+    await user.click(within(nav).getByRole('button', { name: 'Profile' }))
+    expect(screen.queryByLabelText('Job title')).not.toBeVisible()
+
+    await user.click(within(nav).getByRole('button', { name: 'Jobs' }))
+    expect(screen.getByLabelText('Job title')).toHaveValue('Half typed')
   })
 })

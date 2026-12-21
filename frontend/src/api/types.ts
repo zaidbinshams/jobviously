@@ -92,6 +92,26 @@ export type ProfileImportResult = {
   warnings: string[]
 }
 
+/** A saved job, as shown in the list (no description text). */
+export type JobSummary = {
+  id: string
+  title: string
+  company: string
+  created_at: string
+  updated_at: string
+}
+
+export type Job = JobSummary & {
+  text: string
+}
+
+/** What the user fills in when saving or editing a job. */
+export type JobInput = {
+  title: string
+  company: string
+  text: string
+}
+
 // `Record<keyof T, true>` makes TypeScript insist that every field of the type is
 // listed here, and nothing else. The test then checks these lists against the API.
 export const SCHEMA_FIELDS = {
@@ -110,6 +130,26 @@ export const SCHEMA_FIELDS = {
     profile: true,
     warnings: true,
   } satisfies Record<keyof ProfileImportResult, true>,
+  JobSummary: {
+    id: true,
+    title: true,
+    company: true,
+    created_at: true,
+    updated_at: true,
+  } satisfies Record<keyof JobSummary, true>,
+  Job: {
+    id: true,
+    title: true,
+    company: true,
+    created_at: true,
+    updated_at: true,
+    text: true,
+  } satisfies Record<keyof Job, true>,
+  JobInput: {
+    title: true,
+    company: true,
+    text: true,
+  } satisfies Record<keyof JobInput, true>,
   Contact: {
     name: true,
     email: true,

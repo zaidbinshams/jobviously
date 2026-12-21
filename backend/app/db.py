@@ -13,6 +13,18 @@ CREATE TABLE IF NOT EXISTS profile (
     data_json  TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id         TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    company    TEXT NOT NULL,
+    jd_text    TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_jobs_session ON jobs (session_id, created_at);
 """
 
 

@@ -1,0 +1,119 @@
+import { useEffect, useState } from 'react'
+import type { JobInput } from '../api/types.ts'
+import {
+  JOB_COMPANY_MAX,
+  JOB_TITLE_MAX,
+  describeCount,
+  validateJob,
+} from '../lib/jobLimits.ts'
+import ConfirmDialog from './ConfirmDialog.tsx'
+import { TextField } from './fields.tsx'
+import Icon from './Icon.tsx'
+
+type Props = {
+  heading: string
+  lead: string
+  initial: JobInput
+  saving: boolean
+  /** Why the last save failed, if it did. */
+  error?: string
+  onSave: (input: JobInput) => void
+  onCancel: () => void
+}
+
+const trimmed = (input: JobInput): JobInput => ({
+  title: input.title.trim(),
+  company: input.company.trim(),
+  text: input.text.trim(),
+})
+
+/** Title, company and the pasted job description. Used for adding a new job and editing a saved one. */
+export default function JobForm({ heading, lead, initial, saving, error, onSave, onCancel }: Props) {
+  const [title, setTitle] = useState(initial.title)
+  const [company, setCompany] = useState(initial.company)
+  const [text, setText] = useState(initial.text)
+  // Problems are shown only after the first attempt to save, so a fresh form is not covered in red.
+  const [showProblems, setShowProblems] = useState(false)
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+
+  const input = { title, company, text }
+  const problems = validateJob(input)
+  const dirty = JSON.stringify(trimmed(input)) !== JSON.stringify(trimmed(initial))
+
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  const save = () => {
+    if (Object.keys(problems).length > 0) {
+      setShowProblems(true)
+      return
+    }
+    onSave(trimmed(input))
+  }
+
+  const cancel = () => {
+    if (dirty) setConfirmingDiscard(true)
+    else onCancel()
+  }
+
+  const shown = showProblems ? problems : {}
+
+  return (
+    <article className="sheet">
+      <h1 className="sheet-title">{heading}</h1>
+      <p className="sheet-lead">{lead}</p>
+
+      <div className="editor">
+        <div className="field-row">
+          <TextField label="Job title" value={title} onChange={setTitle} error={shown.title} />
+          <TextField label="Company" value={company} onChange={setCompany} error={shown.company} />
+        </div>
+        <TextField
+          label="Job description"
+          multiline
+          rows={14}
+          value={text}
+          onChange={setText}
+          error={shown.text}
+          hint={describeCount(text)}
+        />
+        <p className="field-hint form-note">
+          Titles can be up to {JOB_TITLE_MAX} characters and company names up to {JOB_COMPANY_MAX}.
+        </p>
+
+        {error && (
+          <div className="notice notice--error" role="alert">
+            <Icon name="error" />
+            <div className="notice-body">
+              <p>{error}</p>
+            </div>
+          </div>
+        )}
+
+        <div className="screen-actions">
+          <button className="button" type="button" disabled={saving} onClick={save}>
+            {saving ? 'Saving…' : 'Save job'}
+          </button>
+          <button className="button button--quiet" type="button" disabled={saving} onClick={cancel}>
+            Cancel
+          </button>
+        </div>
+      </div>
+
+      {confirmingDiscard && (
+        <ConfirmDialog
+          title="Discard your changes?"
+          message="This job will stay as it was when you last saved it."
+          keepLabel="Keep editing"
+          confirmLabel="Discard changes"
+          onKeep={() => setConfirmingDiscard(false)}
+          onConfirm={onCancel}
+        />
+      )}
+    </article>
+  )
+}

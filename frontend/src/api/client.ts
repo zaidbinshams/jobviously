@@ -43,5 +43,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null
     throw new ApiError(response.status, describeDetail(body?.detail, response.status))
   }
+  // A successful delete answers 204 with no body.
+  if (response.status === 204) return undefined as T
   return (await response.json()) as T
 }

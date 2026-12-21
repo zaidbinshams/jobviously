@@ -10,18 +10,46 @@ type TextFieldProps = {
   value: string
   onChange: (value: string) => void
   multiline?: boolean
+  /** How many lines a multiline field shows before it scrolls. */
+  rows?: number
   type?: 'text' | 'email' | 'tel' | 'url'
+  /** Shown in red under the field; takes the place of the hint. */
+  error?: string
+  /** A short note under the field, for example a character count. */
+  hint?: string
 }
 
-export function TextField({ label, value, onChange, multiline = false, type = 'text' }: TextFieldProps) {
+export function TextField({
+  label,
+  value,
+  onChange,
+  multiline = false,
+  rows = 2,
+  type = 'text',
+  error,
+  hint,
+}: TextFieldProps) {
   const id = useId()
+  const noteId = `${id}-note`
+  const note = error ?? hint
+  const shared = {
+    id,
+    value,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': note ? noteId : undefined,
+  }
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       {multiline ? (
-        <textarea id={id} rows={2} value={value} onChange={(event) => onChange(event.target.value)} />
+        <textarea {...shared} rows={rows} onChange={(event) => onChange(event.target.value)} />
       ) : (
-        <input id={id} type={type} value={value} onChange={(event) => onChange(event.target.value)} />
+        <input {...shared} type={type} onChange={(event) => onChange(event.target.value)} />
+      )}
+      {note && (
+        <span id={noteId} className={error ? 'field-error' : 'field-hint'}>
+          {note}
+        </span>
       )}
     </div>
   )

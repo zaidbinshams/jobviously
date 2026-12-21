@@ -66,24 +66,35 @@ export const sampleProfile: Profile = {
   certifications: [],
 }
 
-type Handler = (request: { body: unknown }) => Response | Promise<Response>
+type Handler = (request: { body: unknown; params: Record<string, string> }) => Response | Promise<Response>
 
-type Routes = Partial<
-  Record<'GET /api/health' | 'GET /api/profile' | 'PUT /api/profile' | 'POST /api/profile/import', Handler>
->
+/** Keys look like "GET /api/profile" or "PUT /api/jobs/:id" (":id" matches one path segment). */
+type Routes = Record<string, Handler>
 
 const defaultRoutes: Routes = {
   'GET /api/health': () => jsonResponse({ status: 'ok', app: 'Jobviously' }),
   'GET /api/profile': () => jsonResponse({ detail: 'No profile saved yet.' }, 404),
+  'GET /api/jobs': () => jsonResponse([]),
+}
+
+function compile(key: string) {
+  const [method, path] = key.split(' ')
+  const names: string[] = []
+  const pattern = path.replace(/:[A-Za-z]+/g, (match) => {
+    names.push(match.slice(1))
+    return '([^/]+)'
+  })
+  return { method, regex: new RegExp(`^${pattern}$`), names, handlerKey: key }
 }
 
 /**
  * Replace fetch with a fake backend. Pass a handler for each route a test cares about;
- * health defaults to "up" and the profile defaults to "nothing saved yet".
+ * health defaults to "up", the profile to "nothing saved yet" and the job list to empty.
  * `calls` records every request, so tests can check what the page sent.
  */
 export function mockApi(routes: Routes = {}) {
   const handlers = { ...defaultRoutes, ...routes }
+  const compiled = Object.keys(handlers).map(compile)
   const calls: { method: string; path: string; body: unknown }[] = []
 
   vi.stubGlobal(
@@ -94,9 +105,14 @@ export function mockApi(routes: Routes = {}) {
       const body = init?.body
       calls.push({ method, path, body })
 
-      const handler = handlers[`${method} ${path}` as keyof Routes]
-      if (!handler) throw new Error(`Unexpected request: ${method} ${path}`)
-      return handler({ body })
+      for (const route of compiled) {
+        if (route.method !== method) continue
+        const match = route.regex.exec(path)
+        if (!match) continue
+        const params = Object.fromEntries(route.names.map((name, i) => [name, decodeURIComponent(match[i + 1])]))
+        return handlers[route.handlerKey]({ body, params })
+      }
+      throw new Error(`Unexpected request: ${method} ${path}`)
     }),
   )
 

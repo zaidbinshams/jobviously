@@ -1,0 +1,78 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from './client.ts'
+import { createJob, deleteJob, getJob, listJobs, updateJob } from './jobs.ts'
+import type { Job } from './types.ts'
+
+const job: Job = {
+  id: 'abc123def456',
+  title: 'Backend Engineer',
+  company: 'Acme',
+  text: 'We need someone who knows Python and FastAPI well.',
+  created_at: '2026-12-21T05:00:00Z',
+  updated_at: '2026-12-21T05:00:00Z',
+}
+const input = { title: job.title, company: job.company, text: job.text }
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function stub(response: Response) {
+  const fetchMock = vi.fn().mockResolvedValue(response)
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+describe('jobs API', () => {
+  it('lists jobs', async () => {
+    const fetchMock = stub(json([job]))
+
+    await expect(listJobs()).resolves.toEqual([job])
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs')
+  })
+
+  it('gets one job', async () => {
+    const fetchMock = stub(json(job))
+
+    await expect(getJob(job.id)).resolves.toEqual(job)
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs/abc123def456')
+  })
+
+  it('creates a job with POST and a JSON body', async () => {
+    const fetchMock = stub(json(job, 201))
+
+    await expect(createJob(input)).resolves.toEqual(job)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/jobs')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body)).toEqual(input)
+    expect(new Headers(init.headers).get('X-Session-Id')).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+  })
+
+  it('updates a job with PUT', async () => {
+    const fetchMock = stub(json(job))
+
+    await updateJob(job.id, input)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/jobs/abc123def456')
+    expect(init.method).toBe('PUT')
+  })
+
+  it('deletes a job and copes with the empty 204 answer', async () => {
+    const fetchMock = stub(new Response(null, { status: 204 }))
+
+    await expect(deleteJob(job.id)).resolves.toBeUndefined()
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE')
+  })
+
+  it('turns an error answer into an ApiError with the backend message', async () => {
+    stub(json({ detail: 'You can save up to 50 jobs. Delete one to add another.' }, 409))
+
+    const failure = await createJob(input).catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(ApiError)
+    expect(failure).toMatchObject({ status: 409, message: 'You can save up to 50 jobs. Delete one to add another.' })
+  })
+})
