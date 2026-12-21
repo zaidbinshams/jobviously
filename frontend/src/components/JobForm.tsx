@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useBlocker } from 'react-router'
 import type { JobInput } from '../api/types.ts'
 import {
   JOB_COMPANY_MAX,
@@ -36,9 +37,20 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
   const [showProblems, setShowProblems] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
 
+  // Set once the user has chosen to throw their changes away, so leaving does not ask a second time.
+  const leaving = useRef(false)
+
   const input = { title, company, text }
   const problems = validateJob(input)
   const dirty = JSON.stringify(trimmed(input)) !== JSON.stringify(trimmed(initial))
+
+  // Following a link (the Profile tab, the browser's Back button) with typed changes asks first. While a save
+  // is under way (`saving`) the form lets the move to the analysis page through.
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && !saving && !leaving.current && currentLocation.pathname !== nextLocation.pathname,
+  )
+  const asking = confirmingDiscard || blocker.state === 'blocked'
 
   useEffect(() => {
     if (!dirty) return
@@ -104,14 +116,24 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
         </div>
       </div>
 
-      {confirmingDiscard && (
+      {asking && (
         <ConfirmDialog
           title="Discard your changes?"
           message="This job will stay as it was when you last saved it."
           keepLabel="Keep editing"
           confirmLabel="Discard changes"
-          onKeep={() => setConfirmingDiscard(false)}
-          onConfirm={onCancel}
+          onKeep={() => {
+            setConfirmingDiscard(false)
+            if (blocker.state === 'blocked') blocker.reset()
+          }}
+          onConfirm={() => {
+            if (blocker.state === 'blocked') {
+              blocker.proceed()
+            } else {
+              leaving.current = true
+              onCancel()
+            }
+          }}
         />
       )}
     </article>

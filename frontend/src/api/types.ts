@@ -112,6 +112,24 @@ export type JobInput = {
   text: string
 }
 
+/** One skill a job asks for, and whether the saved profile shows it. */
+export type KeywordMatch = {
+  name: string
+  importance: 'required' | 'preferred'
+  mentions: number
+  in_profile: boolean
+  evidence: string[]
+}
+
+export type JobAnalysis = {
+  job_id: string
+  /** 0-100, or null when no known skills were found in the description. */
+  score: number | null
+  keywords: KeywordMatch[]
+  matched_count: number
+  total_count: number
+}
+
 // `Record<keyof T, true>` makes TypeScript insist that every field of the type is
 // listed here, and nothing else. The test then checks these lists against the API.
 export const SCHEMA_FIELDS = {
@@ -150,6 +168,20 @@ export const SCHEMA_FIELDS = {
     company: true,
     text: true,
   } satisfies Record<keyof JobInput, true>,
+  KeywordMatch: {
+    name: true,
+    importance: true,
+    mentions: true,
+    in_profile: true,
+    evidence: true,
+  } satisfies Record<keyof KeywordMatch, true>,
+  JobAnalysis: {
+    job_id: true,
+    score: true,
+    keywords: true,
+    matched_count: true,
+    total_count: true,
+  } satisfies Record<keyof JobAnalysis, true>,  
   Contact: {
     name: true,
     email: true,

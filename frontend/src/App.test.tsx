@@ -1,7 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import App from './App.tsx'
+import { renderApp } from './test/renderApp.tsx'
 import { jsonResponse, mockApi, sampleProfile } from './test/mockApi.ts'
 
 const healthy = () => jsonResponse({ status: 'ok', app: 'Jobviously' })
@@ -13,7 +13,7 @@ function resumePdf() {
 describe('server status', () => {
   it('says it is checking, then that the server is connected', async () => {
     mockApi()
-    render(<App />)
+    renderApp()
 
     expect(screen.getByRole('status')).toHaveTextContent('Checking the server…')
     expect(await screen.findByText('Connected to the server')).toBeInTheDocument()
@@ -25,7 +25,7 @@ describe('server status', () => {
         throw new TypeError('Failed to fetch')
       },
     })
-    render(<App />)
+    renderApp()
 
     expect(await screen.findByText("Can't reach the server")).toBeInTheDocument()
     expect(screen.getByText('uvicorn app.main:app --reload')).toBeInTheDocument()
@@ -41,7 +41,7 @@ describe('server status', () => {
         return healthy()
       },
     })
-    render(<App />)
+    renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Check again' }))
 
@@ -54,7 +54,7 @@ describe('server status', () => {
 describe('first visit', () => {
   it('shows the product pitch and asks for a resume', async () => {
     mockApi()
-    render(<App />)
+    renderApp()
 
     expect(screen.getByRole('link', { name: 'Jobviously' })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
@@ -72,7 +72,7 @@ describe('first visit', () => {
         return jsonResponse({ detail: 'No profile saved yet.' }, 404)
       },
     })
-    render(<App />)
+    renderApp()
 
     expect(await screen.findByText('Database is locked.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -83,7 +83,7 @@ describe('first visit', () => {
 describe('saved profile', () => {
   it('shows the saved profile instead of the upload screen', async () => {
     mockApi({ 'GET /api/profile': () => jsonResponse(sampleProfile) })
-    render(<App />)
+    renderApp()
 
     expect(await screen.findByRole('heading', { name: 'Your profile' })).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
@@ -92,7 +92,7 @@ describe('saved profile', () => {
 
   it('lets the user go to the import screen and back without losing the profile', async () => {
     mockApi({ 'GET /api/profile': () => jsonResponse(sampleProfile) })
-    render(<App />)
+    renderApp()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Import a different resume' }))
     expect(screen.getByLabelText(/upload your resume/i)).toBeInTheDocument()
@@ -111,7 +111,7 @@ describe('importing a resume', () => {
       'POST /api/profile/import': () => new Promise<Response>((resolve) => (finishImport = resolve)),
       'PUT /api/profile': ({ body }) => jsonResponse(JSON.parse(body as string)),
     })
-    render(<App />)
+    renderApp()
 
     await user.upload(await screen.findByLabelText(/upload your resume/i), resumePdf())
     expect(await screen.findByText('Reading resume.pdf…')).toBeInTheDocument()
@@ -140,7 +140,7 @@ describe('importing a resume', () => {
     const api = mockApi({
       'POST /api/profile/import': () => jsonResponse({ profile: sampleProfile, warnings: [] }),
     })
-    render(<App />)
+    renderApp()
 
     await user.upload(await screen.findByLabelText(/upload your resume/i), resumePdf())
     await screen.findByRole('heading', { name: 'Check your draft' })
@@ -156,7 +156,7 @@ describe('importing a resume', () => {
     const api = mockApi({
       'POST /api/profile/import': () => jsonResponse({ profile: sampleProfile, warnings: [] }),
     })
-    render(<App />)
+    renderApp()
 
     await user.upload(await screen.findByLabelText(/upload your resume/i), resumePdf())
     await user.click(await screen.findByRole('button', { name: 'Discard draft' }))
@@ -169,7 +169,7 @@ describe('importing a resume', () => {
     // applyAccept is off so the test can hand over a wrong file, like drag and drop can.
     const user = userEvent.setup({ applyAccept: false })
     const api = mockApi()
-    render(<App />)
+    renderApp()
 
     const notes = new File(['hello'], 'notes.txt', { type: 'text/plain' })
     await user.upload(await screen.findByLabelText(/upload your resume/i), notes)
@@ -184,7 +184,7 @@ describe('importing a resume', () => {
       'POST /api/profile/import': () =>
         jsonResponse({ detail: 'This PDF looks scanned (no selectable text).' }, 422),
     })
-    render(<App />)
+    renderApp()
 
     await user.upload(await screen.findByLabelText(/upload your resume/i), resumePdf())
 
@@ -198,7 +198,7 @@ describe('importing a resume', () => {
       'POST /api/profile/import': () => jsonResponse({ profile: sampleProfile, warnings: [] }),
       'PUT /api/profile': () => jsonResponse({ detail: 'Database is locked.' }, 500),
     })
-    render(<App />)
+    renderApp()
 
     await user.upload(await screen.findByLabelText(/upload your resume/i), resumePdf())
     await user.click(await screen.findByRole('button', { name: 'Save profile' }))
@@ -216,7 +216,7 @@ describe('editing the saved profile', () => {
       'GET /api/profile': () => jsonResponse(sampleProfile),
       'PUT /api/profile': ({ body }) => jsonResponse(JSON.parse(body as string)),
     })
-    render(<App />)
+    renderApp()
 
     await user.click(await screen.findByRole('button', { name: 'Edit profile' }))
     expect(screen.getByRole('heading', { name: 'Edit your profile' })).toBeInTheDocument()
@@ -238,7 +238,7 @@ describe('editing the saved profile', () => {
       'GET /api/profile': () => jsonResponse(sampleProfile),
       'PUT /api/profile': () => jsonResponse({ detail: 'Database is locked.' }, 500),
     })
-    render(<App />)
+    renderApp()
 
     await user.click(await screen.findByRole('button', { name: 'Edit profile' }))
     await user.type(screen.getByLabelText('Full name'), ' King')
@@ -252,7 +252,7 @@ describe('editing the saved profile', () => {
   it('cancelling leaves the saved profile as it was', async () => {
     const user = userEvent.setup()
     const api = mockApi({ 'GET /api/profile': () => jsonResponse(sampleProfile) })
-    render(<App />)
+    renderApp()
 
     await user.click(await screen.findByRole('button', { name: 'Edit profile' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -264,24 +264,52 @@ describe('editing the saved profile', () => {
 })
 
 describe('App navigation', () => {
-  it('switches between Profile and Jobs without losing the other tab', async () => {
+  it('opens on the profile and switches between Profile and Jobs', async () => {
     const user = userEvent.setup()
     mockApi()
-    render(<App />)
+    const router = renderApp('/')
 
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('button', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('link', { name: 'Profile' })).toHaveAttribute('aria-current', 'page')
+    expect(router.state.location.pathname).toBe('/profile')
 
-    await user.click(within(nav).getByRole('button', { name: 'Jobs' }))
-    expect(within(nav).getByRole('button', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page')
+    await user.click(within(nav).getByRole('link', { name: 'Jobs' }))
+    expect(within(nav).getByRole('link', { name: 'Jobs' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('heading', { name: 'Jobs' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/jobs')
+  })
 
-    await user.click(screen.getByRole('button', { name: 'Add a job' }))
-    await user.type(screen.getByLabelText('Job title'), 'Half typed')
-    await user.click(within(nav).getByRole('button', { name: 'Profile' }))
-    expect(screen.queryByLabelText('Job title')).not.toBeVisible()
+  it('keeps the Jobs tab highlighted on a job page', async () => {
+    mockApi()
+    renderApp('/jobs/new')
 
-    await user.click(within(nav).getByRole('button', { name: 'Jobs' }))
-    expect(screen.getByLabelText('Job title')).toHaveValue('Half typed')
+    expect(await screen.findByRole('heading', { name: 'Add a job' })).toBeVisible()
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Jobs' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('sends an unknown address to the profile', async () => {
+    mockApi()
+    const router = renderApp('/nowhere/at/all')
+
+    expect(await screen.findByRole('heading', { name: 'A resume that fits each job.' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/profile')
+  })
+
+  it('does not lose an unsaved profile edit when you visit Jobs and come back', async () => {
+    const user = userEvent.setup()
+    mockApi({ 'GET /api/profile': () => jsonResponse(sampleProfile) })
+    renderApp('/profile')
+
+    await user.click(await screen.findByRole('button', { name: 'Edit profile' }))
+    await user.type(screen.getByLabelText('Phone'), '99')
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    await user.click(within(nav).getByRole('link', { name: 'Jobs' }))
+    expect(screen.getByLabelText('Phone')).not.toBeVisible()
+
+    await user.click(within(nav).getByRole('link', { name: 'Profile' }))
+    expect(screen.getByLabelText('Phone')).toHaveValue('+44 1234 56789099')
   })
 })

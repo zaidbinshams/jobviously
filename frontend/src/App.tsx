@@ -1,7 +1,6 @@
-import { useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import DraftReview from './components/DraftReview.tsx'
 import ImportPanel from './components/ImportPanel.tsx'
-import JobsScreen from './components/JobsScreen.tsx'
 import ProfileEditor from './components/ProfileEditor.tsx'
 import ProfileView from './components/ProfileView.tsx'
 import { useApiHealth } from './hooks/useApiHealth.ts'
@@ -98,35 +97,20 @@ function Screen({ workspace }: { workspace: Workspace }) {
   )
 }
 
-type View = 'profile' | 'jobs'
-
-const VIEWS: { id: View; label: string }[] = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'jobs', label: 'Jobs' },
-]
-
 export default function App() {
   const { status, recheck } = useApiHealth()
   const workspace = useProfileWorkspace()
-  const [view, setView] = useState<View>('profile')
+  const onProfile = useLocation().pathname.startsWith('/profile')
 
   return (
     <>
       <header className="app-header">
-        <a className="wordmark" href="/">
+        <Link className="wordmark" to="/">
           Jobviously
-        </a>
+        </Link>
         <nav className="main-nav" aria-label="Main">
-          {VIEWS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={view === item.id ? 'page' : undefined}
-              onClick={() => setView(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+          <NavLink to="/profile">Profile</NavLink>
+          <NavLink to="/jobs">Jobs</NavLink>
         </nav>
         <p className="status-line" role="status" data-state={status}>
           <span className="status-dot" aria-hidden="true" />
@@ -146,14 +130,12 @@ export default function App() {
             </button>
           </div>
         )}
-        {/* Both screens stay mounted and one is hidden, so switching tabs never loses
-            what you were typing or a draft you had not saved yet. */}
-        <div hidden={view !== 'profile'}>
+        {/* The profile screen stays mounted and is only hidden while another page is open, so a
+            half-edited profile or an unsaved import draft is still there when you come back. */}
+        <div hidden={!onProfile}>
           <Screen workspace={workspace} />
         </div>
-        <div hidden={view !== 'jobs'}>
-          <JobsScreen />
-        </div>
+        <Outlet />
       </main>
     </>
   )
