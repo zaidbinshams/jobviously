@@ -269,6 +269,9 @@ function Analysis({ jobId }: { jobId: string }) {
       {header}
 
       <div className="screen-actions">
+        <Link className="button" to={`/jobs/${job.id}/tailored`}>
+          Tailor my resume
+        </Link>
         <Link className="button button--quiet" to={`/jobs/${job.id}/edit`}>
           Edit job
         </Link>

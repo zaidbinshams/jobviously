@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './client.ts'
-import { createJob, deleteJob, extractJobText, getJob, listJobs, updateJob } from './jobs.ts'
+import { createJob, deleteJob, extractJobText, getJob, getTailoring, listJobs, tailorJob, updateJob } from './jobs.ts'
 import type { Job } from './types.ts'
 
 const job: Job = {
@@ -89,5 +89,26 @@ describe('jobs API', () => {
     expect((init.body as FormData).get('file')).toBeInstanceOf(File)
     // The browser sets the multipart header itself, with the boundary.
     expect(new Headers(init.headers).get('Content-Type')).toBeNull()
+  })
+
+  it('reads the saved tailored resume of a job', async () => {
+    const fetchMock = stub(json({ id: 't1', job_id: job.id }))
+
+    await expect(getTailoring(job.id)).resolves.toEqual({ id: 't1', job_id: job.id })
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs/abc123def456/tailoring')
+  })
+
+  it('reports a job with no tailored resume as a 404', async () => {
+    stub(json({ detail: 'This job has no tailored resume yet.' }, 404))
+
+    await expect(getTailoring(job.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('asks for a tailored resume with a POST', async () => {
+    const fetchMock = stub(json({ id: 't2', job_id: job.id }, 201))
+
+    await expect(tailorJob(job.id)).resolves.toEqual({ id: 't2', job_id: job.id })
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs/abc123def456/tailor')
+    expect(fetchMock.mock.calls[0][1].method).toBe('POST')
   })
 })

@@ -964,3 +964,72 @@ a.button {
 .skill-row[data-choice='ignored'] .icon {
   color: var(--ink-soft);
 }
+
+/* The tailored resume, as plain text */
+
+.tailored-section {
+  margin-top: var(--space-5);
+}
+
+.tailored-overview {
+  max-width: 40rem;
+  margin: var(--space-4) 0 0;
+  color: var(--ink-soft);
+}
+
+.tailored-list,
+.tailored-bullets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tailored-entry {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--paper-edge);
+}
+
+.tailored-heading {
+  margin: 0;
+  font-weight: 600;
+}
+
+.tailored-meta,
+.tailored-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
+
+.tailored-bullets {
+  margin-top: var(--space-2);
+}
+
+.tailored-bullets li {
+  margin-top: var(--space-2);
+}
+
+.tailored-bullet p {
+  margin: 0;
+}
+
+.tailored-bullet[data-changed='true'] {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--warn);
+}
+
+.tailored-skills {
+  margin: 0;
+}
+
+.tailored-skills div + div {
+  margin-top: var(--space-2);
+}
+
+.tailored-skills dt {
+  font-weight: 600;
+}
+
+.tailored-skills dd {
+  margin: 0;
+}

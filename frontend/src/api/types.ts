@@ -156,6 +156,62 @@ export type JobAnalysis = {
   total_count: number
 }
 
+/** One bullet of a tailored resume. `original` is what the profile says, so any rewording can be compared with it. */
+export type TailoredBullet = {
+  id: string
+  text: string
+  original: string
+  changed: boolean
+  /** Why the wording changed. Empty when it did not. */
+  reason: string
+}
+
+/** A role or a project in a tailored resume. */
+export type TailoredEntry = {
+  id: string
+  heading: string
+  /** Dates and place for a role, or the technologies of a project. May be empty. */
+  meta: string
+  bullets: TailoredBullet[]
+  /** Set when tailoring moved a role from one list to the other. */
+  moved_from: 'experience' | 'additional_experience' | null
+}
+
+export type TailoredSkillGroup = {
+  category: string
+  skills: string[]
+}
+
+/** Something in the profile that a tailored resume leaves out. */
+export type DroppedItem = {
+  section: string
+  label: string
+}
+
+export type TailoredResume = {
+  overview: string
+  experience: TailoredEntry[]
+  additional_experience: TailoredEntry[]
+  leadership: TailoredEntry[]
+  projects: TailoredEntry[]
+  skill_groups: TailoredSkillGroup[]
+  /** Skills the user added for this job only. They are not in the profile. */
+  job_skills: string[]
+  achievements: string[]
+  certifications: string[]
+  dropped: DroppedItem[]
+  /** Things in the AI's answer that could not be used, for example an item that is not in the profile. */
+  warnings: string[]
+}
+
+/** A saved tailored resume for one job. */
+export type Tailoring = {
+  id: string
+  job_id: string
+  created_at: string
+  resume: TailoredResume
+}
+
 // `Record<keyof T, true>` makes TypeScript insist that every field of the type is
 // listed here, and nothing else. The test then checks these lists against the API.
 export const SCHEMA_FIELDS = {
@@ -213,6 +269,47 @@ export const SCHEMA_FIELDS = {
     matched_count: true,
     total_count: true,
   } satisfies Record<keyof JobAnalysis, true>,
+  TailoredBullet: {
+    id: true,
+    text: true,
+    original: true,
+    changed: true,
+    reason: true,
+  } satisfies Record<keyof TailoredBullet, true>,
+  TailoredEntry: {
+    id: true,
+    heading: true,
+    meta: true,
+    bullets: true,
+    moved_from: true,
+  } satisfies Record<keyof TailoredEntry, true>,
+  TailoredSkillGroup: {
+    category: true,
+    skills: true,
+  } satisfies Record<keyof TailoredSkillGroup, true>,
+  DroppedItem: {
+    section: true,
+    label: true,
+  } satisfies Record<keyof DroppedItem, true>,
+  TailoredResume: {
+    overview: true,
+    experience: true,
+    additional_experience: true,
+    leadership: true,
+    projects: true,
+    skill_groups: true,
+    job_skills: true,
+    achievements: true,
+    certifications: true,
+    dropped: true,
+    warnings: true,
+  } satisfies Record<keyof TailoredResume, true>,
+  Tailoring: {
+    id: true,
+    job_id: true,
+    created_at: true,
+    resume: true,
+  } satisfies Record<keyof Tailoring, true>,
   SkillChoiceInput: {
     skill: true,
     choice: true,

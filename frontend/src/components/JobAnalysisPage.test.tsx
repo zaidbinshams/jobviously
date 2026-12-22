@@ -135,6 +135,13 @@ describe('Job analysis page', () => {
     expect(screen.getByRole('link', { name: 'Back to jobs' })).toHaveAttribute('href', '/jobs')
   })
 
+  it('links to the tailored resume of the job', async () => {
+    open()
+    renderApp('/jobs/job000000001')
+
+    expect(await screen.findByRole('link', { name: 'Tailor my resume' })).toHaveAttribute('href', '/jobs/job000000001/tailored')
+  })
+  
   it('offers three choices for each missing skill, and none for a skill the profile shows', async () => {
     open()
     renderApp('/jobs/job000000001')

@@ -34,6 +34,16 @@ CREATE TABLE IF NOT EXISTS job_skill_choices (
     choice TEXT NOT NULL CHECK (choice IN ('this_job', 'ignored')),
     PRIMARY KEY (job_id, skill)
 );
+
+-- The tailored resume of a job. A job has one for now; it is a table of its own so that keeping several versions later needs no change here.
+CREATE TABLE IF NOT EXISTS tailorings (
+    id         TEXT PRIMARY KEY,
+    job_id     TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    data_json  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_tailorings_job ON tailorings (job_id, created_at);
 """
 
 

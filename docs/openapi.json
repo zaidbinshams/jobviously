@@ -176,6 +176,25 @@
         "title": "Contact",
         "type": "object"
       },
+      "DroppedItem": {
+        "description": "Something in the profile that this tailored resume leaves out.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "label"
+        ],
+        "title": "DroppedItem",
+        "type": "object"
+      },
       "Education": {
         "additionalProperties": false,
         "properties": {
@@ -837,6 +856,228 @@
         "title": "SkillInput",
         "type": "object"
       },
+      "TailoredBullet": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "original": {
+            "title": "Original",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "original",
+          "changed",
+          "reason"
+        ],
+        "title": "TailoredBullet",
+        "type": "object"
+      },
+      "TailoredEntry": {
+        "properties": {
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/TailoredBullet"
+            },
+            "title": "Bullets",
+            "type": "array"
+          },
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "meta": {
+            "title": "Meta",
+            "type": "string"
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "enum": [
+                  "experience",
+                  "additional_experience"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved From"
+          }
+        },
+        "required": [
+          "id",
+          "heading",
+          "meta",
+          "bullets"
+        ],
+        "title": "TailoredEntry",
+        "type": "object"
+      },
+      "TailoredResume": {
+        "properties": {
+          "achievements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Achievements",
+            "type": "array"
+          },
+          "additional_experience": {
+            "items": {
+              "$ref": "#/components/schemas/TailoredEntry"
+            },
+            "title": "Additional Experience",
+            "type": "array"
+          },
+          "certifications": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Certifications",
+            "type": "array"
+          },
+          "dropped": {
+            "items": {
+              "$ref": "#/components/schemas/DroppedItem"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/TailoredEntry"
+            },
+            "title": "Experience",
+            "type": "array"
+          },
+          "job_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Job Skills",
+            "type": "array"
+          },
+          "leadership": {
+            "items": {
+              "$ref": "#/components/schemas/TailoredEntry"
+            },
+            "title": "Leadership",
+            "type": "array"
+          },
+          "overview": {
+            "title": "Overview",
+            "type": "string"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/TailoredEntry"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "skill_groups": {
+            "items": {
+              "$ref": "#/components/schemas/TailoredSkillGroup"
+            },
+            "title": "Skill Groups",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "overview",
+          "experience",
+          "additional_experience",
+          "leadership",
+          "projects",
+          "skill_groups",
+          "job_skills",
+          "achievements",
+          "certifications",
+          "dropped",
+          "warnings"
+        ],
+        "title": "TailoredResume",
+        "type": "object"
+      },
+      "TailoredSkillGroup": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "category",
+          "skills"
+        ],
+        "title": "TailoredSkillGroup",
+        "type": "object"
+      },
+      "Tailoring": {
+        "description": "A saved tailored resume for one job.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "resume": {
+            "$ref": "#/components/schemas/TailoredResume"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "created_at",
+          "resume"
+        ],
+        "title": "Tailoring",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1386,6 +1627,112 @@
           }
         },
         "summary": "Choose For Skill",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/tailor": {
+      "post": {
+        "description": "Ask the AI to pick, order and reword what the profile says for this job. Replaces an earlier result.",
+        "operationId": "tailor_job_api_jobs__job_id__tailor_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tailoring"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tailor Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/tailoring": {
+      "get": {
+        "description": "The tailored resume saved for this job.",
+        "operationId": "read_tailoring_api_jobs__job_id__tailoring_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tailoring"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Tailoring",
         "tags": [
           "jobs"
         ]

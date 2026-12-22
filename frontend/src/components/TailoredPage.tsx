@@ -1,0 +1,315 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { ApiError } from '../api/client.ts'
+import { describeError } from '../api/errors.ts'
+import { getJob, getTailoring, tailorJob } from '../api/jobs.ts'
+import type { Job, TailoredBullet, TailoredEntry, TailoredResume, Tailoring } from '../api/types.ts'
+import Icon from './Icon.tsx'
+
+type State =
+  | { status: 'loading' }
+  | { status: 'failed'; message: string }
+  | { status: 'ready'; job: Job; tailoring: Tailoring | null }
+
+// `moved_from` is where the role is saved in the profile, so the note says where it went.
+const MOVED_NOTE = {
+  experience: 'Moved down to Additional experience',
+  additional_experience: 'Moved up from Additional experience',
+} as const
+
+function Bullet({ bullet }: { bullet: TailoredBullet }) {
+  return (
+    <li className="tailored-bullet" data-changed={bullet.changed}>
+      <p>{bullet.text}</p>
+      {bullet.changed && (
+        <>
+          <p className="tailored-note">
+            <strong>Reworded.</strong> {bullet.reason || 'No reason was given.'}
+          </p>
+          <p className="tailored-note">Your profile says: {bullet.original}</p>
+        </>
+      )}
+    </li>
+  )
+}
+
+function Entry({ entry }: { entry: TailoredEntry }) {
+  return (
+    <li className="tailored-entry">
+      <p className="tailored-heading">{entry.heading}</p>
+      {entry.meta && <p className="tailored-meta">{entry.meta}</p>}
+      {entry.moved_from && <p className="tailored-note">{MOVED_NOTE[entry.moved_from]}</p>}
+      {entry.bullets.length > 0 && (
+        <ul className="tailored-bullets">
+          {entry.bullets.map((bullet) => (
+            <Bullet key={bullet.id} bullet={bullet} />
+          ))}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+function Entries({ title, entries }: { title: string; entries: TailoredEntry[] }) {
+  if (entries.length === 0) return null
+  return (
+    <section className="tailored-section" aria-label={title}>
+      <h2 className="section-title">{title}</h2>
+      <ul className="tailored-list">
+        {entries.map((entry) => (
+          <Entry key={entry.id} entry={entry} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function TextList({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null
+  return (
+    <section className="tailored-section" aria-label={title}>
+      <h2 className="section-title">{title}</h2>
+      <ul className="tailored-bullets">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Skills({ resume }: { resume: TailoredResume }) {
+  if (resume.skill_groups.length === 0 && resume.job_skills.length === 0) return null
+  return (
+    <section className="tailored-section" aria-label="Skills">
+      <h2 className="section-title">Skills</h2>
+      <dl className="tailored-skills">
+        {resume.skill_groups.map((group) => (
+          <div key={group.category}>
+            <dt>{group.category}</dt>
+            <dd>{group.skills.join(', ')}</dd>
+          </div>
+        ))}
+        {resume.job_skills.length > 0 && (
+          <div>
+            <dt>Added for this job only</dt>
+            <dd>{resume.job_skills.join(', ')}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  )
+}
+
+function LeftOut({ resume }: { resume: TailoredResume }) {
+  if (resume.dropped.length === 0) return null
+  return (
+    <section className="tailored-section" aria-label="Left out">
+      <h2 className="section-title">Left out of this version</h2>
+      <p className="fine-print">Still in your profile. Nothing was deleted.</p>
+      <ul className="tailored-bullets">
+        {resume.dropped.map((item) => (
+          <li key={`${item.section}:${item.label}`}>
+            <span className="tailored-note">{item.section}:</span> {item.label}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Result({ resume }: { resume: TailoredResume }) {
+  const changed = [
+    ...resume.experience,
+    ...resume.additional_experience,
+    ...resume.leadership,
+    ...resume.projects,
+  ].reduce((count, entry) => count + entry.bullets.filter((bullet) => bullet.changed).length, 0)
+
+  return (
+    <>
+      <div className={changed === 0 ? 'notice notice--ok' : 'notice notice--warn'}>
+        <Icon name={changed === 0 ? 'check' : 'warning'} />
+        <div className="notice-body">
+          <p>
+            {changed === 0
+              ? 'No bullet was reworded. Everything below is copied from your profile.'
+              : `${changed} ${changed === 1 ? 'bullet was' : 'bullets were'} reworded by AI. Jobviously does not check rewording automatically yet, so compare each one with your profile line before you use it.`}
+          </p>
+        </div>
+      </div>
+      {resume.warnings.length > 0 && (
+        <div className="notice notice--warn" role="status">
+          <Icon name="warning" />
+          <div className="notice-body">
+            <ul>
+              {resume.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+      {resume.overview && <p className="tailored-overview">{resume.overview}</p>}
+      <Entries title="Experience" entries={resume.experience} />
+      <Entries title="Projects" entries={resume.projects} />
+      <Entries title="Leadership" entries={resume.leadership} />
+      <Entries title="Additional experience" entries={resume.additional_experience} />
+      <Skills resume={resume} />
+      <TextList title="Achievements" items={resume.achievements} />
+      <TextList title="Certifications" items={resume.certifications} />
+      <LeftOut resume={resume} />
+    </>
+  )
+}
+
+/** After this long, tell the user why it is still going. Gemini sometimes needs a few tries. */
+const SLOW_AFTER_MS = 15_000
+
+function Working() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  return (
+    <div className="working" aria-live="polite">
+      <span className="spinner" aria-hidden="true" />
+      <div>
+        <p className="working-title">Tailoring your resume…</p>
+        <p className="working-note">
+          {slow
+            ? 'Still working. The AI service sometimes needs a few tries, so this can take up to a minute.'
+            : 'This usually takes 10 to 20 seconds.'}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** The tailored resume of one job, shown as plain text. */
+export default function TailoredPage() {
+  const { jobId = '' } = useParams()
+  return <Tailored key={jobId} jobId={jobId} />
+}
+
+function Tailored({ jobId }: { jobId: string }) {
+  const [state, setState] = useState<State>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const [working, setWorking] = useState(false)
+  const [tailorError, setTailorError] = useState<string>()
+  const [needsProfile, setNeedsProfile] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    Promise.allSettled([getJob(jobId, signal), getTailoring(jobId, signal)]).then(([job, tailoring]) => {
+      if (signal.aborted) return
+      if (job.status === 'rejected') {
+        setState({ status: 'failed', message: describeError(job.reason) })
+      } else if (tailoring.status === 'fulfilled') {
+        setState({ status: 'ready', job: job.value, tailoring: tailoring.value })
+      } else if (tailoring.reason instanceof ApiError && tailoring.reason.status === 404) {
+        setState({ status: 'ready', job: job.value, tailoring: null }) // the job exists; nothing tailored yet
+      } else {
+        setState({ status: 'failed', message: describeError(tailoring.reason) })
+      }
+    })
+    return () => controller.abort()
+  }, [jobId, attempt])
+
+  const tailor = async () => {
+    setWorking(true)
+    setTailorError(undefined)
+    setNeedsProfile(false)
+    try {
+      const tailoring = await tailorJob(jobId)
+      setState((current) => (current.status === 'ready' ? { ...current, tailoring } : current))
+    } catch (failure) {
+      setTailorError(describeError(failure))
+      setNeedsProfile(failure instanceof ApiError && failure.status === 409)
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  if (state.status === 'loading') {
+    return (
+      <article className="sheet">
+        <p className="sheet-lead">Opening your tailored resume…</p>
+      </article>
+    )
+  }
+
+  if (state.status === 'failed') {
+    return (
+      <article className="sheet">
+        <h1 className="sheet-title">Couldn’t open this page</h1>
+        <p className="sheet-lead">{state.message}</p>
+        <div className="screen-actions">
+          <button
+            className="button"
+            type="button"
+            onClick={() => {
+              setState({ status: 'loading' })
+              setAttempt((count) => count + 1)
+            }}
+          >
+            Try again
+          </button>
+          <Link className="button button--quiet" to="/jobs">
+            Back to jobs
+          </Link>
+        </div>
+      </article>
+    )
+  }
+
+  const { job, tailoring } = state
+  return (
+    <article className="sheet">
+      <p className="crumb">
+        <Link to={`/jobs/${job.id}`}>Back to {job.title}</Link>
+      </p>
+      <h1 className="sheet-title">Resume for {job.title}</h1>
+      {job.company && <p className="sheet-lead">{job.company}</p>}
+
+      {working ? (
+        <Working />
+      ) : (
+        <>
+          {tailorError && (
+            <div className="notice notice--error" role="alert">
+              <Icon name="error" />
+              <div className="notice-body">
+                <p>{tailorError}</p>
+              </div>
+            </div>
+          )}
+          <div className="screen-actions">
+            <button className="button" type="button" onClick={() => void tailor()}>
+              {tailoring ? 'Tailor again' : 'Tailor my resume'}
+            </button>
+            {needsProfile && (
+              <Link className="button button--quiet" to="/profile">
+                Go to your profile
+              </Link>
+            )}
+          </div>
+          {tailoring ? (
+            <p className="fine-print">Tailoring again replaces this result.</p>
+          ) : (
+            <p className="fine-print">
+              The AI picks and orders what is already in your profile for this job, and may reword some bullets. It cannot
+              add anything that is not in your profile. You review the result here, as plain text, before anything else is
+              made from it.
+            </p>
+          )}
+        </>
+      )}
+
+      {tailoring && !working && <Result resume={tailoring.resume} />}
+    </article>
+  )
+}

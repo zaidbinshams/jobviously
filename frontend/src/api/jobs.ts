@@ -1,5 +1,5 @@
 import { apiRequest } from './client.ts'
-import type { Job, JobAnalysis, JobFileText, JobInput, JobSummary, SkillChoice } from './types.ts'
+import type { Job, JobAnalysis, JobFileText, JobInput, JobSummary, SkillChoice, Tailoring } from './types.ts'
 
 /** This browser's saved jobs, newest first, without the description text. */
 export function listJobs(signal?: AbortSignal): Promise<JobSummary[]> {
@@ -52,4 +52,14 @@ export function addSkillToProfile(jobId: string, skill: string): Promise<JobAnal
     method: 'POST',
     body: JSON.stringify({ skill }),
   })
+}
+
+/** The tailored resume saved for this job. Rejects with a 404 ApiError when there is none yet. */
+export function getTailoring(jobId: string, signal?: AbortSignal): Promise<Tailoring> {
+  return apiRequest<Tailoring>(`/api/jobs/${encodeURIComponent(jobId)}/tailoring`, { signal })
+}
+
+/** Ask the AI to tailor the saved profile to this job. Takes up to a minute, and replaces an earlier result. */
+export function tailorJob(jobId: string): Promise<Tailoring> {
+  return apiRequest<Tailoring>(`/api/jobs/${encodeURIComponent(jobId)}/tailor`, { method: 'POST' })
 }

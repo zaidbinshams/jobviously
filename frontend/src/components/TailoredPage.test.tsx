@@ -1,0 +1,220 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { Job, TailoredResume, Tailoring } from '../api/types.ts'
+import { jsonResponse, mockApi } from '../test/mockApi.ts'
+import { renderApp } from '../test/renderApp.tsx'
+
+const job: Job = {
+  id: 'job000000001',
+  title: 'Backend Engineer',
+  company: 'Acme',
+  text: 'We are hiring a backend engineer who knows Python, FastAPI and SQL well.',
+  created_at: '2026-12-21T10:00:00Z',
+  updated_at: '2026-12-21T10:00:00Z',
+}
+
+const resume: TailoredResume = {
+  overview: 'Put the API work first.',
+  experience: [
+    {
+      id: 'ex000001',
+      heading: 'Software Engineer, Analytical Engines Ltd',
+      meta: 'May 2024 – Jul 2024 · Remote',
+      moved_from: null,
+      bullets: [
+        { id: 'bu000001', text: 'Built the first compiler.', original: 'Built the first compiler.', changed: false, reason: '' },
+        {
+          id: 'bu000002',
+          text: 'Built a compiler with FastAPI tooling.',
+          original: 'Built a compiler.',
+          changed: true,
+          reason: 'Puts the API tooling first.',
+        },
+      ],
+    },
+  ],
+  additional_experience: [
+    {
+      id: 'ad000001',
+      heading: 'Content Writer, Daily Blog',
+      meta: 'Sep 2022 – Present',
+      moved_from: 'experience',
+      bullets: [],
+    },
+  ],
+  leadership: [],
+  projects: [
+    { id: 'pr000001', heading: 'Difference Engine', meta: 'Python, FastAPI', moved_from: null, bullets: [] },
+  ],
+  skill_groups: [{ category: 'Languages', skills: ['Python', 'TypeScript'] }],
+  job_skills: ['Kubernetes'],
+  achievements: ['Won the national maths prize.'],
+  certifications: [],
+  dropped: [
+    { section: 'Skills', label: 'Java (Languages)' },
+    { section: 'Projects', label: 'Chess Bot' },
+  ],
+  warnings: [],
+}
+
+const saved: Tailoring = { id: 't0000000001', job_id: job.id, created_at: '2026-12-22T10:00:00Z', resume }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+function open(overrides: Record<string, () => Response> = {}) {
+  return mockApi({
+    'GET /api/jobs/:id': () => jsonResponse(job),
+    'GET /api/jobs/:id/tailoring': () => jsonResponse(saved),
+    ...overrides,
+  })
+}
+
+const none = () => jsonResponse({ detail: 'This job has no tailored resume yet.' }, 404)
+
+describe('Tailored resume page', () => {
+  it('shows the saved result as plain text, section by section', async () => {
+    open()
+    renderApp('/jobs/job000000001/tailored')
+
+    expect(await screen.findByRole('heading', { name: 'Resume for Backend Engineer' })).toBeInTheDocument()
+    expect(screen.getByText('Put the API work first.')).toBeInTheDocument()
+    const experience = screen.getByRole('region', { name: 'Experience' })
+    expect(within(experience).getByText('Software Engineer, Analytical Engines Ltd')).toBeInTheDocument()
+    expect(within(experience).getByText('May 2024 – Jul 2024 · Remote')).toBeInTheDocument()
+    expect(within(experience).getByText('Built the first compiler.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Projects' })).getByText('Difference Engine')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Achievements' })).getByText('Won the national maths prize.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Certifications' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Leadership' })).not.toBeInTheDocument()
+  })
+
+  it('shows what was reworded, why, and what the profile says', async () => {
+    open()
+    renderApp('/jobs/job000000001/tailored')
+
+    expect(await screen.findByText('Built a compiler with FastAPI tooling.')).toBeInTheDocument()
+    expect(screen.getByText(/Puts the API tooling first\./)).toBeInTheDocument()
+    expect(screen.getByText('Your profile says: Built a compiler.')).toBeInTheDocument()
+    // An unchanged bullet shows no "reworded" note.
+    expect(screen.getAllByText(/Reworded\./)).toHaveLength(1)
+  })
+
+  it('warns that rewording is not checked automatically yet, and counts it', async () => {
+    open()
+    renderApp('/jobs/job000000001/tailored')
+
+    expect(await screen.findByText(/1 bullet was reworded by AI/)).toBeInTheDocument()
+    expect(screen.getByText(/does not check rewording automatically yet/)).toBeInTheDocument()
+  })
+
+  it('says so when nothing was reworded', async () => {
+    const plain = { ...saved, resume: { ...resume, experience: [{ ...resume.experience[0], bullets: [resume.experience[0].bullets[0]] }] } }
+    open({ 'GET /api/jobs/:id/tailoring': () => jsonResponse(plain) })
+    renderApp('/jobs/job000000001/tailored')
+
+    expect(await screen.findByText(/No bullet was reworded/)).toBeInTheDocument()
+  })
+
+  it('shows a role that moved to Additional experience, and the skills added for this job only', async () => {
+    open()
+    renderApp('/jobs/job000000001/tailored')
+
+    const additional = await screen.findByRole('region', { name: 'Additional experience' })
+    expect(within(additional).getByText('Content Writer, Daily Blog')).toBeInTheDocument()
+    expect(within(additional).getByText('Moved down to Additional experience')).toBeInTheDocument()
+    const skills = screen.getByRole('region', { name: 'Skills' })
+    expect(within(skills).getByText('Python, TypeScript')).toBeInTheDocument()
+    expect(within(skills).getByText('Added for this job only')).toBeInTheDocument()
+    expect(within(skills).getByText('Kubernetes')).toBeInTheDocument()
+  })
+
+  it('lists what was left out, and says it is still in the profile', async () => {
+    open()
+    renderApp('/jobs/job000000001/tailored')
+
+    const left = await screen.findByRole('region', { name: 'Left out' })
+    expect(within(left).getByText('Chess Bot')).toBeInTheDocument()
+    expect(within(left).getByText('Java (Languages)')).toBeInTheDocument()
+    expect(within(left).getByText(/Nothing was deleted/)).toBeInTheDocument()
+  })
+
+  it('shows what the AI named that could not be used', async () => {
+    const warned = { ...saved, resume: { ...resume, warnings: ['Gemini named a role “ghost” that is not in your profile. It was skipped.'] } }
+    open({ 'GET /api/jobs/:id/tailoring': () => jsonResponse(warned) })
+    renderApp('/jobs/job000000001/tailored')
+
+    expect(await screen.findByText(/named a role “ghost”/)).toBeInTheDocument()
+  })
+
+  it('offers to tailor when there is no result yet, and shows it when it arrives', async () => {
+    const { calls } = open({
+      'GET /api/jobs/:id/tailoring': none,
+      'POST /api/jobs/:id/tailor': () => jsonResponse(saved, 201),
+    })
+    renderApp('/jobs/job000000001/tailored')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tailor my resume' }))
+
+    expect(await screen.findByRole('region', { name: 'Experience' })).toBeInTheDocument()
+    expect(calls.some((call) => call.method === 'POST' && call.path === '/api/jobs/job000000001/tailor')).toBe(true)
+    expect(screen.getByRole('button', { name: 'Tailor again' })).toBeInTheDocument()
+    expect(screen.getByText('Tailoring again replaces this result.')).toBeInTheDocument()
+  })
+
+  it('shows progress while the AI works', async () => {
+    let finish: (response: Response) => void = () => {}
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+    open({ 'GET /api/jobs/:id/tailoring': none, 'POST /api/jobs/:id/tailor': () => pending as never })
+    renderApp('/jobs/job000000001/tailored')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tailor my resume' }))
+
+    expect(await screen.findByText('Tailoring your resume…')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Tailor my resume' })).not.toBeInTheDocument()
+    finish(jsonResponse(saved, 201))
+    expect(await screen.findByRole('region', { name: 'Experience' })).toBeInTheDocument()
+  })
+
+  it('keeps the earlier result and shows the reason when tailoring fails', async () => {
+    open({ 'POST /api/jobs/:id/tailor': () => jsonResponse({ detail: 'Gemini is temporarily unavailable (HTTP 503). Please try again in a minute.' }, 503) })
+    renderApp('/jobs/job000000001/tailored')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tailor again' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('temporarily unavailable')
+    expect(screen.getByRole('region', { name: 'Experience' })).toBeInTheDocument()
+  })
+
+  it('sends someone with no saved profile to the Profile screen', async () => {
+    open({
+      'GET /api/jobs/:id/tailoring': none,
+      'POST /api/jobs/:id/tailor': () => jsonResponse({ detail: 'Import and save your profile first, then analyze a job.' }, 409),
+    })
+    renderApp('/jobs/job000000001/tailored')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tailor my resume' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('save your profile first')
+    expect(screen.getByRole('link', { name: 'Go to your profile' })).toHaveAttribute('href', '/profile')
+  })
+
+  it('offers a way back when the job cannot be opened', async () => {
+    open({ 'GET /api/jobs/:id': () => jsonResponse({ detail: 'Job not found.' }, 404) })
+    renderApp('/jobs/job000000001/tailored')
+
+    expect(await screen.findByText('Job not found.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to jobs' })).toHaveAttribute('href', '/jobs')
+  })
+
+  it('links back to the job', async () => {
+    open()
+    renderApp('/jobs/job000000001/tailored')
+
+    expect(await screen.findByRole('link', { name: 'Back to Backend Engineer' })).toHaveAttribute('href', '/jobs/job000000001')
+  })
+})

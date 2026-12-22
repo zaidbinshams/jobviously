@@ -4,7 +4,8 @@ from app.deps import Conn, SessionId
 from app.schemas.analysis import JobAnalysis, KeywordMatch, SkillChoiceInput, SkillInput
 from app.schemas.jobs import MAX_JOBS_PER_SESSION, Job, JobFileText, JobInput, JobSummary
 from app.schemas.profile import Profile
-from app.services import job_file, job_store, profile_skills, profile_store, skill_choices
+from app.schemas.tailoring import Tailoring
+from app.services import job_file, job_store, profile_skills, profile_store, skill_choices, tailoring, tailoring_store
 from app.services.matching import analyze_job
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -125,3 +126,25 @@ def add_skill_to_profile(job_id: str, data: SkillInput, session_id: SessionId, c
         # The skill is in the profile now, so a decision made for this job alone is no longer needed.
         skill_choices.set_choice(conn, job.id, data.skill, None)
     return _analysis(conn, job, profile)
+
+
+@router.post("/{job_id}/tailor", response_model=Tailoring, status_code=status.HTTP_201_CREATED)
+def tailor_job(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
+    """Ask the AI to pick, order and reword what the profile says for this job. Replaces an earlier result."""
+    job, profile = _job_and_profile(conn, session_id, job_id)
+    choices = skill_choices.get_choices(conn, job.id)
+    job_skills = sorted(skill for skill, choice in choices.items() if choice == "this_job")
+    resume = tailoring.tailor(profile, job, job_skills)
+    return tailoring_store.save(conn, job.id, resume)
+
+
+@router.get("/{job_id}/tailoring", response_model=Tailoring)
+def read_tailoring(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
+    """The tailored resume saved for this job."""
+    job = job_store.get_job(conn, session_id, job_id)
+    if job is None:
+        raise NOT_FOUND
+    saved = tailoring_store.get_latest(conn, job.id)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="This job has no tailored resume yet.")
+    return saved
