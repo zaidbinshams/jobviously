@@ -164,6 +164,8 @@ export type TailoredBullet = {
   changed: boolean
   /** Why the wording changed. Empty when it did not. */
   reason: string
+  /** True when the bullet is not in the same place, among the kept bullets, as in the profile. Missing in older results. */
+  reordered?: boolean
 }
 
 /** A role or a project in a tailored resume. */
@@ -175,6 +177,8 @@ export type TailoredEntry = {
   bullets: TailoredBullet[]
   /** Set when tailoring moved a role from one list to the other. */
   moved_from: 'experience' | 'additional_experience' | null
+  /** True when the entry is not in the same place, among the kept entries, as in the profile. Missing in older results. */
+  reordered?: boolean
 }
 
 export type TailoredSkillGroup = {
@@ -307,6 +311,7 @@ export const SCHEMA_FIELDS = {
     original: true,
     changed: true,
     reason: true,
+    reordered: true,
   } satisfies Record<keyof TailoredBullet, true>,
   TailoredEntry: {
     id: true,
@@ -314,6 +319,7 @@ export const SCHEMA_FIELDS = {
     meta: true,
     bullets: true,
     moved_from: true,
+    reordered: true,
   } satisfies Record<keyof TailoredEntry, true>,
   TailoredSkillGroup: {
     category: true,

@@ -62,6 +62,8 @@ class TailoredBullet(BaseModel):
     changed: bool
     # Why the wording changed. "" when it did not.
     reason: str
+    # True when this bullet is not in the same place relative to the other kept bullets as in the profile.
+    reordered: bool = False
 
 
 class TailoredEntry(BaseModel):
@@ -73,6 +75,8 @@ class TailoredEntry(BaseModel):
     bullets: list[TailoredBullet]
     # Set when tailoring moved a role from one list to the other.
     moved_from: Literal["experience", "additional_experience"] | None = None
+    # True when this entry is not in the same place relative to the other kept entries as in the profile.
+    reordered: bool = False
 
 
 class TailoredSkillGroup(BaseModel):

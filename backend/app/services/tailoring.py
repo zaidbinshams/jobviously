@@ -110,6 +110,17 @@ def _context(item: Experience | Project) -> str:
     return "\n".join([*parts, *(bullet.text for bullet in item.bullets)])
 
 
+def _flag_reordered(items: list[Any], positions: list[int]) -> None:
+    """Mark the items that are not where the profile had them, among the items that were kept.
+
+    `positions[i]` is where items[i] sat in the profile. Only the relative order of the kept
+    items matters: dropping a bullet does not make the ones after it "moved".
+    """
+    for rank, i in enumerate(sorted(range(len(items)), key=lambda n: positions[n])):
+        if rank != i:
+            items[i].reordered = True
+
+
 class _Builder:
     def __init__(self, profile: Profile) -> None:
         self.profile = profile
@@ -125,10 +136,22 @@ class _Builder:
     def skipped(self, what: str, ref: str) -> None:
         self.warnings.append(f"Gemini named {what} “{ref}” that is not in your profile. It was skipped.")
 
+    @staticmethod
+    def saved_order(known: dict[str, Any], list_name: str | None) -> list[str]:
+        """Ids of the entries of one list, in the order the profile has them."""
+        ids = []
+        for entry_id, found in known.items():
+            saved_in = found[1] if isinstance(found, tuple) else None
+            if list_name is None or saved_in == list_name:
+                ids.append(entry_id)
+        return ids
+
     def entries(
         self, plan_entries: list[PlanEntry], known: dict[str, Any], what: str, list_name: str | None = None
     ) -> list[TailoredEntry]:
         result: list[TailoredEntry] = []
+        entry_positions: list[int] = []
+        position_of = {entry_id: n for n, entry_id in enumerate(self.saved_order(known, list_name))}
         for plan_entry in plan_entries:
             found = known.get(plan_entry.id)
             if found is None:
@@ -141,6 +164,8 @@ class _Builder:
             item, saved_in = found if isinstance(found, tuple) else (found, None)
             originals = {bullet.id: bullet.text for bullet in item.bullets}
             bullets: list[TailoredBullet] = []
+            bullet_positions: list[int] = []
+            order = {bullet.id: n for n, bullet in enumerate(item.bullets)}
             for plan_bullet in plan_entry.bullets:
                 original = originals.get(plan_bullet.id)
                 if original is None:
@@ -159,6 +184,7 @@ class _Builder:
                         )
                         text = original  # the original wording stays
                 changed = text != original
+                bullet_positions.append(order[plan_bullet.id])
                 bullets.append(
                     TailoredBullet(
                         id=plan_bullet.id,
@@ -168,9 +194,14 @@ class _Builder:
                         reason=plan_bullet.reason.strip() if changed else "",
                     )
                 )
+            _flag_reordered(bullets, bullet_positions)
             heading, meta = _entry_parts(item)
             moved_from = saved_in if list_name and saved_in != list_name else None
             result.append(TailoredEntry(id=item.id, heading=heading, meta=meta, bullets=bullets, moved_from=moved_from))
+            entry_positions.append(position_of.get(item.id, -1))  # -1: moved from the other list
+        # Entries that moved to another list are explained by moved_from, so they are left out of this check.
+        stay = [n for n, entry in enumerate(result) if entry.moved_from is None]
+        _flag_reordered([result[n] for n in stay], [entry_positions[n] for n in stay])
         return result
 
 

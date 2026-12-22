@@ -986,6 +986,11 @@
             "title": "Reason",
             "type": "string"
           },
+          "reordered": {
+            "default": false,
+            "title": "Reordered",
+            "type": "boolean"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -1036,6 +1041,11 @@
               }
             ],
             "title": "Moved From"
+          },
+          "reordered": {
+            "default": false,
+            "title": "Reordered",
+            "type": "boolean"
           }
         },
         "required": [

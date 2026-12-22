@@ -122,11 +122,93 @@ describe('Tailored resume page', () => {
     open()
     renderApp('/jobs/job000000001/tailored')
 
-    expect(await screen.findByText('Built a compiler with FastAPI tooling.')).toBeInTheDocument()
-    expect(screen.getByText(/Puts the API tooling first\./)).toBeInTheDocument()
+    const reworded = (await screen.findByText(/Puts the API tooling first\./)).closest('li')!
+    expect(reworded).toHaveTextContent('Built a compiler [added: with FastAPI tooling].')
     expect(screen.getByText('Your profile says: Built a compiler.')).toBeInTheDocument()
     // An unchanged bullet shows no "reworded" note.
     expect(screen.getAllByText(/Reworded\./)).toHaveLength(1)
+  })
+
+  describe('what changed', () => {
+    it('marks the words the AI added in a reworded bullet, and leaves unchanged bullets alone', async () => {
+      open()
+      renderApp('/jobs/job000000001/tailored')
+
+      const added = (await screen.findByText(/with FastAPI tooling/)).closest('ins')!
+      expect(added).toHaveClass('diff-added')
+      expect(added).toHaveTextContent('[added: with FastAPI tooling]')
+      expect(document.querySelectorAll('ins, del')).toHaveLength(1)
+      expect(screen.getByText('Built the first compiler.').closest('li')).toHaveAttribute('data-changed', 'false')
+    })
+
+    it('marks the words the AI took out', async () => {
+      const changed = structuredClone(resume)
+      changed.experience[0].bullets[1] = { ...changed.experience[0].bullets[1], text: 'Built a tool.', original: 'Built a compiler.' }
+      open({ 'GET /api/jobs/:id/tailoring': () => jsonResponse({ ...saved, resume: changed }) })
+      renderApp('/jobs/job000000001/tailored')
+
+      const removed = (await screen.findByText(/compiler/, { selector: 'del' }))
+      expect(removed).toHaveClass('diff-removed')
+      expect(removed).toHaveTextContent('[removed: compiler]')
+      expect(document.querySelector('ins')).toHaveTextContent('[added: tool]')
+    })
+
+    it('can be switched off, which shows the plain new wording', async () => {
+      open()
+      renderApp('/jobs/job000000001/tailored')
+
+      const box = await screen.findByRole('checkbox', { name: 'Highlight changes' })
+      expect(box).toBeChecked()
+      await userEvent.click(box)
+
+      expect(document.querySelectorAll('ins, del')).toHaveLength(0)
+      expect(screen.getByText('Built a compiler with FastAPI tooling.')).toBeInTheDocument()
+      // The original and the reason stay either way.
+      expect(screen.getByText('Your profile says: Built a compiler.')).toBeInTheDocument()
+      expect(screen.getByText(/Puts the API tooling first\./)).toBeInTheDocument()
+    })
+
+    it('offers no highlight switch when nothing was reworded', async () => {
+      const plain = structuredClone(resume)
+      plain.experience[0].bullets = [plain.experience[0].bullets[0]]
+      open({ 'GET /api/jobs/:id/tailoring': () => jsonResponse({ ...saved, resume: plain }) })
+      renderApp('/jobs/job000000001/tailored')
+
+      await screen.findByText(/No bullet was reworded/)
+      expect(screen.queryByRole('checkbox', { name: 'Highlight changes' })).not.toBeInTheDocument()
+    })
+
+    it('says in one sentence what differs from the profile', async () => {
+      open()
+      renderApp('/jobs/job000000001/tailored')
+
+      expect(await screen.findByText('Compared with your profile: 1 bullet reworded, 2 items left out.')).toBeInTheDocument()
+    })
+
+    it('says where the order differs from the profile', async () => {
+      const reordered = structuredClone(resume)
+      reordered.projects[0].reordered = true
+      reordered.experience[0].bullets[0].reordered = true
+      reordered.experience[0].bullets[1].reordered = true
+      open({ 'GET /api/jobs/:id/tailoring': () => jsonResponse({ ...saved, resume: reordered }) })
+      renderApp('/jobs/job000000001/tailored')
+
+      const projects = await screen.findByRole('region', { name: 'Projects' })
+      expect(within(projects).getByText('Placed in a different order than in your profile')).toBeInTheDocument()
+      const experience = screen.getByRole('region', { name: 'Experience' })
+      expect(within(experience).getByText('The bullets are in a different order than in your profile')).toBeInTheDocument()
+      expect(
+        screen.getByText(/1 role or project in a different order/),
+      ).toBeInTheDocument()
+    })
+
+    it('says nothing about order for a result saved before order was tracked', async () => {
+      open()
+      renderApp('/jobs/job000000001/tailored')
+
+      await screen.findByText(/Compared with your profile/)
+      expect(screen.queryByText(/different order/)).not.toBeInTheDocument()
+    })
   })
 
   it('counts the reworded bullets and says what was checked and what was not', async () => {

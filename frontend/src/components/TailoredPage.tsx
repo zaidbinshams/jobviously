@@ -6,6 +6,8 @@ import { downloadResumeLatex, downloadResumePdf, getJob, getTailoring, tailorJob
 import type { Job, LayoutChoice, TailoredBullet, TailoredEntry, TailoredResume, Tailoring } from '../api/types.ts'
 import { fitNotice } from '../lib/fitNotice.ts'
 import { saveFile } from '../lib/saveFile.ts'
+import { differences, summaryText } from '../lib/tailoredSummary.ts'
+import { diffWords } from '../lib/wordDiff.ts'
 import Icon from './Icon.tsx'
 import LayoutPicker from './LayoutPicker.tsx'
 
@@ -20,10 +22,37 @@ const MOVED_NOTE = {
   additional_experience: 'Moved up from Additional experience',
 } as const
 
-function Bullet({ bullet }: { bullet: TailoredBullet }) {
+const REORDERED_NOTE = 'Placed in a different order than in your profile'
+
+/** A reworded bullet with the changes marked: what the AI put in, and what it took out. */
+function Marked({ bullet }: { bullet: TailoredBullet }) {
+  return (
+    <p>
+      {diffWords(bullet.original, bullet.text).map((part, index) =>
+        part.kind === 'same' ? (
+          <span key={index}>{part.text}</span>
+        ) : part.kind === 'added' ? (
+          <ins className="diff-added" key={index}>
+            <span className="visually-hidden"> [added: </span>
+            {part.text}
+            <span className="visually-hidden">]</span>
+          </ins>
+        ) : (
+          <del className="diff-removed" key={index}>
+            <span className="visually-hidden"> [removed: </span>
+            {part.text}
+            <span className="visually-hidden">]</span>
+          </del>
+        ),
+      )}
+    </p>
+  )
+}
+
+function Bullet({ bullet, highlight }: { bullet: TailoredBullet; highlight: boolean }) {
   return (
     <li className="tailored-bullet" data-changed={bullet.changed}>
-      <p>{bullet.text}</p>
+      {bullet.changed && highlight ? <Marked bullet={bullet} /> : <p>{bullet.text}</p>}
       {bullet.changed && (
         <>
           <p className="tailored-note">
@@ -36,16 +65,20 @@ function Bullet({ bullet }: { bullet: TailoredBullet }) {
   )
 }
 
-function Entry({ entry }: { entry: TailoredEntry }) {
+function Entry({ entry, highlight }: { entry: TailoredEntry; highlight: boolean }) {
   return (
     <li className="tailored-entry">
       <p className="tailored-heading">{entry.heading}</p>
       {entry.meta && <p className="tailored-meta">{entry.meta}</p>}
       {entry.moved_from && <p className="tailored-note">{MOVED_NOTE[entry.moved_from]}</p>}
+      {entry.reordered && <p className="tailored-note">{REORDERED_NOTE}</p>}
+      {entry.bullets.some((bullet) => bullet.reordered) && (
+        <p className="tailored-note">The bullets are in a different order than in your profile</p>
+      )}
       {entry.bullets.length > 0 && (
         <ul className="tailored-bullets">
           {entry.bullets.map((bullet) => (
-            <Bullet key={bullet.id} bullet={bullet} />
+            <Bullet key={bullet.id} bullet={bullet} highlight={highlight} />
           ))}
         </ul>
       )}
@@ -53,14 +86,14 @@ function Entry({ entry }: { entry: TailoredEntry }) {
   )
 }
 
-function Entries({ title, entries }: { title: string; entries: TailoredEntry[] }) {
+function Entries({ title, entries, highlight }: { title: string; entries: TailoredEntry[]; highlight: boolean }) {
   if (entries.length === 0) return null
   return (
     <section className="tailored-section" aria-label={title}>
       <h2 className="section-title">{title}</h2>
       <ul className="tailored-list">
         {entries.map((entry) => (
-          <Entry key={entry.id} entry={entry} />
+          <Entry key={entry.id} entry={entry} highlight={highlight} />
         ))}
       </ul>
     </section>
@@ -148,12 +181,11 @@ function Rejected({ resume }: { resume: TailoredResume }) {
 }
 
 function Result({ resume }: { resume: TailoredResume }) {
-  const changed = [
-    ...resume.experience,
-    ...resume.additional_experience,
-    ...resume.leadership,
-    ...resume.projects,
-  ].reduce((count, entry) => count + entry.bullets.filter((bullet) => bullet.changed).length, 0)
+  // Whether reworded bullets show what changed, word by word.
+  const [highlight, setHighlight] = useState(true)
+  const found = differences(resume)
+  const changed = found.reworded
+  const summary = summaryText(found)
 
   return (
     <>
@@ -179,12 +211,26 @@ function Result({ resume }: { resume: TailoredResume }) {
           </div>
         </div>
       )}
+      {summary && <p className="tailored-summary">{summary}</p>}
+      {changed > 0 && (
+        <>
+          <label className="layout-option">
+            <input type="checkbox" checked={highlight} onChange={(event) => setHighlight(event.target.checked)} />
+            <span>Highlight changes</span>
+          </label>
+          <p className="field-hint">
+            {highlight
+              ? 'Words the AI added are underlined. Words it took out are crossed out.'
+              : 'Reworded bullets show only their new wording. Your original is under each one.'}
+          </p>
+        </>
+      )}
       <Rejected resume={resume} />
       {resume.overview && <p className="tailored-overview">AI’s note, not part of the resume: {resume.overview}</p>}
-      <Entries title="Experience" entries={resume.experience} />
-      <Entries title="Projects" entries={resume.projects} />
-      <Entries title="Leadership" entries={resume.leadership} />
-      <Entries title="Additional experience" entries={resume.additional_experience} />
+      <Entries title="Experience" entries={resume.experience} highlight={highlight} />
+      <Entries title="Projects" entries={resume.projects} highlight={highlight} />
+      <Entries title="Leadership" entries={resume.leadership} highlight={highlight} />
+      <Entries title="Additional experience" entries={resume.additional_experience} highlight={highlight} />
       <Skills resume={resume} />
       <TextList title="Achievements" items={resume.achievements} />
       <TextList title="Certifications" items={resume.certifications} />

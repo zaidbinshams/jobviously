@@ -184,6 +184,43 @@ def test_a_role_left_where_it_was_is_not_marked_as_moved():
     assert resume.additional_experience[0].moved_from is None
 
 
+def test_entries_in_a_different_order_than_the_profile_are_marked_reordered():
+    resume = build_resume(plan(experience=[entry("exp2", "b3"), entry("exp1", "b1")]), profile())
+
+    assert [e.reordered for e in resume.experience] == [True, True]
+
+
+def test_entries_in_profile_order_are_not_marked_reordered():
+    resume = build_resume(plan(experience=[entry("exp1", "b1"), entry("exp2", "b3")]), profile())
+
+    assert [e.reordered for e in resume.experience] == [False, False]
+
+
+def test_leaving_an_entry_out_does_not_mark_the_others_as_reordered():
+    resume = build_resume(plan(projects=[entry("pro2", "b8")]), profile())
+
+    assert resume.projects[0].reordered is False
+
+
+def test_bullets_in_a_different_order_are_marked_reordered():
+    resume = build_resume(plan(experience=[entry("exp1", "b2", "b1")]), profile())
+
+    assert [b.reordered for b in resume.experience[0].bullets] == [True, True]
+
+
+def test_dropping_a_bullet_does_not_mark_the_others_as_reordered():
+    resume = build_resume(plan(experience=[entry("exp1", "b2")]), profile())
+
+    assert resume.experience[0].bullets[0].reordered is False
+
+
+def test_a_role_that_moved_lists_is_explained_by_moved_from_not_reordered():
+    resume = build_resume(plan(experience=[entry("add1", "b4"), entry("exp1", "b1")]), profile())
+
+    assert resume.experience[0].moved_from == "additional_experience"
+    assert [e.reordered for e in resume.experience] == [False, False]
+
+
 def test_a_role_named_twice_appears_once():
     resume = build_resume(plan(experience=[entry("exp1", "b1")], additional_experience=[entry("exp1", "b1")]), profile())
 

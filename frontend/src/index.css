@@ -1055,6 +1055,24 @@ a.button {
   font-weight: 600;
 }
 
+.tailored-summary {
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
+}
+
+.diff-added {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ok);
+}
+
+.diff-removed {
+  text-decoration: line-through;
+  text-decoration-color: var(--bad);
+  color: var(--ink-soft);
+}
+
 .layout-option {
   display: flex;
   align-items: center;
