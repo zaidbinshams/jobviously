@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import { describeError } from '../api/errors.ts'
-import { getJob, getTailoring, tailorJob } from '../api/jobs.ts'
+import type { Download } from '../api/client.ts'
+import { downloadResumeLatex, downloadResumePdf, getJob, getTailoring, tailorJob } from '../api/jobs.ts'
 import type { Job, TailoredBullet, TailoredEntry, TailoredResume, Tailoring } from '../api/types.ts'
 import Icon from './Icon.tsx'
 
@@ -215,6 +216,18 @@ function Working() {
   )
 }
 
+/** Hand a downloaded file to the browser as if the user had clicked a download link. */
+function saveFile(file: Download, fallbackName: string) {
+  const url = URL.createObjectURL(file.blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.filename ?? fallbackName
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 /** The tailored resume of one job, shown as plain text. */
 export default function TailoredPage() {
   const { jobId = '' } = useParams()
@@ -227,6 +240,10 @@ function Tailored({ jobId }: { jobId: string }) {
   const [working, setWorking] = useState(false)
   const [tailorError, setTailorError] = useState<string>()
   const [needsProfile, setNeedsProfile] = useState(false)
+  // Downloading the PDF or the LaTeX: which one is being made, what went wrong, and how long the last PDF was.
+  const [making, setMaking] = useState<'pdf' | 'tex' | null>(null)
+  const [downloadError, setDownloadError] = useState<string>()
+  const [pages, setPages] = useState<number | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -258,6 +275,20 @@ function Tailored({ jobId }: { jobId: string }) {
       setNeedsProfile(failure instanceof ApiError && failure.status === 409)
     } finally {
       setWorking(false)
+    }
+  }
+
+  const download = async (kind: 'pdf' | 'tex') => {
+    setMaking(kind)
+    setDownloadError(undefined)
+    try {
+      const file = kind === 'pdf' ? await downloadResumePdf(jobId) : await downloadResumeLatex(jobId)
+      saveFile(file, kind === 'pdf' ? 'resume.pdf' : 'resume.tex')
+      if (kind === 'pdf') setPages(file.pages)
+    } catch (failure) {
+      setDownloadError(describeError(failure))
+    } finally {
+      setMaking(null)
     }
   }
 
@@ -336,6 +367,39 @@ function Tailored({ jobId }: { jobId: string }) {
         </>
       )}
 
+      {tailoring && !working && (
+        <section className="tailored-section" aria-label="Download">
+          <h2 className="section-title">Download</h2>
+          <div className="screen-actions">
+            <button className="button" type="button" disabled={making !== null} onClick={() => void download('pdf')}>
+              {making === 'pdf' ? 'Building the PDF…' : 'Download PDF'}
+            </button>
+            <button className="button button--quiet" type="button" disabled={making !== null} onClick={() => void download('tex')}>
+              Download LaTeX
+            </button>
+          </div>
+          {downloadError && (
+            <div className="notice notice--error" role="alert">
+              <Icon name="error" />
+              <div className="notice-body">
+                <p>{downloadError}</p>
+              </div>
+            </div>
+          )}
+          {pages !== null && (
+            <div className={pages === 1 ? 'notice notice--ok' : 'notice notice--warn'} role="status">
+              <Icon name={pages === 1 ? 'check' : 'warning'} />
+              <div className="notice-body">
+                <p>
+                  {pages === 1
+                    ? 'The PDF fits on one page.'
+                    : `The PDF is ${pages} pages long. Fitting it to one page automatically comes in a later step.`}
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
       {tailoring && !working && <Result resume={tailoring.resume} />}
     </article>
   )

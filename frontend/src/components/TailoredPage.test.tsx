@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Job, TailoredResume, Tailoring } from '../api/types.ts'
 import { jsonResponse, mockApi } from '../test/mockApi.ts'
 import { renderApp } from '../test/renderApp.tsx'
@@ -61,9 +61,33 @@ const resume: TailoredResume = {
 
 const saved: Tailoring = { id: 't0000000001', job_id: job.id, created_at: '2026-12-22T10:00:00Z', resume }
 
+let clicked: { href: string; download: string }[] = []
+
+beforeEach(() => {
+  clicked = []
+  // jsdom cannot make object URLs or follow download links, so stand in for both.
+  URL.createObjectURL = vi.fn(() => 'blob:resume')
+  URL.revokeObjectURL = vi.fn()
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    clicked.push({ href: this.href, download: this.download })
+  })
+})
+
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
+
+function pdf(pages: number, filename = 'Jane Doe resume.pdf') {
+  return () =>
+    new Response('%PDF-1.5', {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'X-Page-Count': String(pages),
+        'Content-Disposition': `attachment; filename="${filename}"`,
+      },
+    })
+}
 
 function open(overrides: Record<string, () => Response> = {}) {
   return mockApi({
@@ -252,5 +276,80 @@ describe('Tailored resume page', () => {
     renderApp('/jobs/job000000001/tailored')
 
     expect(await screen.findByRole('link', { name: 'Back to Backend Engineer' })).toHaveAttribute('href', '/jobs/job000000001')
+  })
+
+  describe('downloads', () => {
+    it('downloads the PDF under the name the server suggests, and says it fits on one page', async () => {
+      const { calls } = open({ 'GET /api/jobs/:id/tailoring/pdf': pdf(1) })
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+
+      expect(await screen.findByText('The PDF fits on one page.')).toBeInTheDocument()
+      expect(calls.some((call) => call.path === '/api/jobs/job000000001/tailoring/pdf')).toBe(true)
+      expect(clicked).toEqual([{ href: 'blob:resume', download: 'Jane Doe resume.pdf' }])
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:resume')
+    })
+
+    it('warns when the PDF is longer than one page', async () => {
+      open({ 'GET /api/jobs/:id/tailoring/pdf': pdf(2) })
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+
+      expect(await screen.findByText(/The PDF is 2 pages long/)).toBeInTheDocument()
+    })
+
+    it('downloads the LaTeX source', async () => {
+      open({
+        'GET /api/jobs/:id/tailoring/latex': () =>
+          new Response('\\documentclass{article}', {
+            headers: { 'Content-Type': 'application/x-tex', 'Content-Disposition': 'attachment; filename="Jane Doe resume.tex"' },
+          }),
+      })
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Download LaTeX' }))
+
+      await vi.waitFor(() => expect(clicked).toEqual([{ href: 'blob:resume', download: 'Jane Doe resume.tex' }]))
+    })
+
+    it('shows why the PDF could not be built, and leaves the buttons usable', async () => {
+      open({
+        'GET /api/jobs/:id/tailoring/pdf': () =>
+          jsonResponse({ detail: 'PDF export needs Tectonic (or TeX Live) installed on the server. See the README for how to install it.' }, 503),
+      })
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('needs Tectonic')
+      expect(screen.getByRole('button', { name: 'Download PDF' })).toBeEnabled()
+      expect(clicked).toEqual([])
+    })
+
+    it('shows progress while the PDF is built', async () => {
+      let finish: (response: Response) => void = () => {}
+      const pending = new Promise<Response>((resolve) => {
+        finish = resolve
+      })
+      open({ 'GET /api/jobs/:id/tailoring/pdf': () => pending as never })
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+
+      expect(await screen.findByRole('button', { name: 'Building the PDF…' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Download LaTeX' })).toBeDisabled()
+      finish(pdf(1)())
+      expect(await screen.findByText('The PDF fits on one page.')).toBeInTheDocument()
+    })
+
+    it('offers no download until a resume has been tailored', async () => {
+      open({ 'GET /api/jobs/:id/tailoring': none })
+      renderApp('/jobs/job000000001/tailored')
+
+      await screen.findByRole('button', { name: 'Tailor my resume' })
+      expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument()
+    })
   })
 })

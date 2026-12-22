@@ -1,4 +1,4 @@
-import { apiRequest } from './client.ts'
+import { apiDownload, apiRequest, type Download } from './client.ts'
 import type { Job, JobAnalysis, JobFileText, JobInput, JobSummary, SkillChoice, Tailoring } from './types.ts'
 
 /** This browser's saved jobs, newest first, without the description text. */
@@ -62,4 +62,14 @@ export function getTailoring(jobId: string, signal?: AbortSignal): Promise<Tailo
 /** Ask the AI to tailor the saved profile to this job. Takes up to a minute, and replaces an earlier result. */
 export function tailorJob(jobId: string): Promise<Tailoring> {
   return apiRequest<Tailoring>(`/api/jobs/${encodeURIComponent(jobId)}/tailor`, { method: 'POST' })
+}
+
+/** The tailored resume as a PDF (built on the server). `pages` says how long it came out. */
+export function downloadResumePdf(jobId: string): Promise<Download> {
+  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/pdf`)
+}
+
+/** The tailored resume as LaTeX source. */
+export function downloadResumeLatex(jobId: string): Promise<Download> {
+  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/latex`)
 }

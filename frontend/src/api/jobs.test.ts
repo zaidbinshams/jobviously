@@ -1,6 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './client.ts'
-import { createJob, deleteJob, extractJobText, getJob, getTailoring, listJobs, tailorJob, updateJob } from './jobs.ts'
+import {
+  createJob,
+  deleteJob,
+  downloadResumeLatex,
+  downloadResumePdf,
+  extractJobText,
+  getJob,
+  getTailoring,
+  listJobs,
+  tailorJob,
+  updateJob,
+} from './jobs.ts'
 import type { Job } from './types.ts'
 
 const job: Job = {
@@ -110,5 +121,32 @@ describe('jobs API', () => {
     await expect(tailorJob(job.id)).resolves.toEqual({ id: 't2', job_id: job.id })
     expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs/abc123def456/tailor')
     expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+  })
+
+  it('downloads the PDF with its suggested name and page count', async () => {
+    const fetchMock = stub(
+      new Response('%PDF', {
+        headers: { 'X-Page-Count': '1', 'Content-Disposition': 'attachment; filename="Jane Doe resume.pdf"' },
+      }),
+    )
+
+    const file = await downloadResumePdf(job.id)
+
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs/abc123def456/tailoring/pdf')
+    expect(file.filename).toBe('Jane Doe resume.pdf')
+    expect(file.pages).toBe(1)
+    expect(await file.blob.text()).toBe('%PDF')
+  })
+
+  it('copes with a download that names no file and gives no page count', async () => {
+    stub(new Response('x'))
+
+    await expect(downloadResumeLatex(job.id)).resolves.toMatchObject({ filename: null, pages: null })
+  })
+
+  it('reports why a download failed', async () => {
+    stub(json({ detail: 'This job has no tailored resume yet.' }, 404))
+
+    await expect(downloadResumePdf(job.id)).rejects.toMatchObject({ status: 404, message: 'This job has no tailored resume yet.' })
   })
 })

@@ -29,11 +29,8 @@ function describeDetail(detail: unknown, status: number): string {
   return `Request failed (HTTP ${status})`
 }
 
-/**
- * Call the backend as this browser's session and return the parsed JSON.
- * Throws ApiError when the backend answers with an error status.
- */
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+/** Send a request as this browser's session. Throws ApiError when the backend answers with an error status. */
+async function send(path: string, init: RequestInit): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.set('X-Session-Id', getSessionId())
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json')
@@ -43,7 +40,35 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null
     throw new ApiError(response.status, describeDetail(body?.detail, response.status))
   }
+  return response
+}
+
+/**
+ * Call the backend as this browser's session and return the parsed JSON.
+ * Throws ApiError when the backend answers with an error status.
+ */
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, init)
   // A successful delete answers 204 with no body.
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+/** A file the backend sent, with the name and page count it suggested (when it gave them). */
+export type Download = {
+  blob: Blob
+  filename: string | null
+  pages: number | null
+}
+
+/** Fetch a file (such as a PDF) as this browser's session. */
+export async function apiDownload(path: string, init: RequestInit = {}): Promise<Download> {
+  const response = await send(path, init)
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const pages = Number(response.headers.get('X-Page-Count'))
+  return {
+    blob: await response.blob(),
+    filename: /filename="([^"]+)"/.exec(disposition)?.[1] ?? null,
+    pages: Number.isInteger(pages) && pages > 0 ? pages : null,
+  }
 }

@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, HTTPException, Response, UploadFile, status
 
 from app.deps import Conn, SessionId
@@ -5,7 +7,17 @@ from app.schemas.analysis import JobAnalysis, KeywordMatch, SkillChoiceInput, Sk
 from app.schemas.jobs import MAX_JOBS_PER_SESSION, Job, JobFileText, JobInput, JobSummary
 from app.schemas.profile import Profile
 from app.schemas.tailoring import Tailoring
-from app.services import job_file, job_store, profile_skills, profile_store, skill_choices, tailoring, tailoring_store
+from app.services import (
+    job_file,
+    job_store,
+    latex_compile,
+    latex_render,
+    profile_skills,
+    profile_store,
+    skill_choices,
+    tailoring,
+    tailoring_store,
+)
 from app.services.matching import analyze_job
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -148,3 +160,58 @@ def read_tailoring(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
     if saved is None:
         raise HTTPException(status_code=404, detail="This job has no tailored resume yet.")
     return saved
+
+
+def _resume_source(conn: Conn, session_id: str, job_id: str) -> tuple[Profile, str]:
+    """The LaTeX source of this job's tailored resume, and the profile it was made from."""
+    job, profile = _job_and_profile(conn, session_id, job_id)
+    saved = tailoring_store.get_latest(conn, job.id)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="This job has no tailored resume yet.")
+    try:
+        return profile, latex_render.render_classic(profile, saved.resume)
+    except latex_render.TemplateProblem as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+def _file_name(profile: Profile, extension: str) -> str:
+    """A download name such as 'Jane Doe resume.pdf', using plain letters only."""
+    name = re.sub(r"[^A-Za-z0-9 _-]", "", profile.contact.name).strip()
+    return f"{name} resume.{extension}" if name else f"resume.{extension}"
+
+
+@router.get(
+    "/{job_id}/tailoring/latex",
+    response_class=Response,
+    responses={200: {"content": {"application/x-tex": {}}, "description": "The LaTeX source of the tailored resume."}},
+)
+def download_latex(job_id: str, session_id: SessionId, conn: Conn) -> Response:
+    """The tailored resume as LaTeX source, to edit or compile yourself."""
+    profile, source = _resume_source(conn, session_id, job_id)
+    return Response(
+        content=source,
+        media_type="application/x-tex",
+        headers={"Content-Disposition": f'attachment; filename="{_file_name(profile, "tex")}"'},
+    )
+
+
+@router.get(
+    "/{job_id}/tailoring/pdf",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The tailored resume as a PDF."}},
+)
+def download_pdf(job_id: str, session_id: SessionId, conn: Conn) -> Response:
+    """The tailored resume as a PDF. The page count is sent in the X-Page-Count header."""
+    profile, source = _resume_source(conn, session_id, job_id)
+    try:
+        built = latex_compile.compile_pdf(source)
+    except latex_compile.LatexError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return Response(
+        content=built.pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_file_name(profile, "pdf")}"',
+            "X-Page-Count": str(built.pages),
+        },
+    )

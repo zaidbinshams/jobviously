@@ -1,0 +1,129 @@
+<# Jobviously's own one-page layout. Plain LaTeX with a few <% %> and << >> placeholders: every
+   value is already escaped by Jobviously, so write << name >> and nothing else around it. #>
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[top=0.5in,bottom=0.5in,left=0.6in,right=0.6in]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedbottom
+\raggedright
+
+\titleformat{\section}{\large\bfseries\scshape\raggedright}{}{0pt}{}[\vspace{-5pt}\rule{\linewidth}{0.5pt}]
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\setlist[itemize]{leftmargin=1.3em,itemsep=0pt,topsep=1pt,parsep=0pt,partopsep=0pt}
+
+% \entryhead{left, bold}{right}{left, italic}{right, italic}
+\newcommand{\entryhead}[4]{%
+  \par\noindent\textbf{#1}\hfill #2\par
+  \if\relax\detokenize{#3#4}\relax\else
+    \noindent\textit{#3}\hfill\textit{#4}\par
+  \fi
+  \vspace{1pt}}
+
+\begin{document}
+
+\begin{center}
+  {\Huge\scshape << name >>}\\[3pt]
+<% if contact %>
+  \small <% for item in contact %><% if item.url %>\href{<< item.url >>}{<< item.text >>}<% else %><< item.text >><% endif %><% if not loop.last %> \textbar{} <% endif %><% endfor %>
+
+<% endif %>
+\end{center}
+<% if education %>
+
+\section{Education}
+<% for e in education %>
+\entryhead{<< e.institution >>}{<< e.dates >>}{<< e.degree >>}{<< e.grade >>}
+<% endfor %>
+<% endif %>
+<% if experience %>
+
+\section{Experience}
+<% for e in experience %>
+\entryhead{<< e.role >>}{<< e.dates >>}{<< e.company >>}{<< e.location >>}
+<% if e.bullets %>
+\begin{itemize}
+<% for b in e.bullets %>
+  \item << b >>
+<% endfor %>
+\end{itemize}
+<% endif %>
+<% endfor %>
+<% endif %>
+<% if projects %>
+
+\section{Projects}
+<% for p in projects %>
+\entryhead{<< p.name >>}{<% for l in p.links %><% if l.url %>\href{<< l.url >>}{<< l.label >>}<% else %><< l.label >><% endif %><% if not loop.last %>, <% endif %><% endfor %>}{<< p.tech >>}{}
+<% if p.bullets %>
+\begin{itemize}
+<% for b in p.bullets %>
+  \item << b >>
+<% endfor %>
+\end{itemize}
+<% endif %>
+<% endfor %>
+<% endif %>
+<% if leadership %>
+
+\section{Leadership}
+<% for e in leadership %>
+\entryhead{<< e.role >>}{<< e.dates >>}{<< e.company >>}{<< e.location >>}
+<% if e.bullets %>
+\begin{itemize}
+<% for b in e.bullets %>
+  \item << b >>
+<% endfor %>
+\end{itemize}
+<% endif %>
+<% endfor %>
+<% endif %>
+<% if skills %>
+
+\section{Skills}
+<% for s in skills %>
+\noindent\textbf{<< s.category >>:} << s.names >>\par
+<% endfor %>
+<% endif %>
+<% if achievements %>
+
+\section{Achievements}
+\begin{itemize}
+<% for a in achievements %>
+  \item << a >>
+<% endfor %>
+\end{itemize}
+<% endif %>
+<% if certifications %>
+
+\section{Certifications}
+\begin{itemize}
+<% for c in certifications %>
+  \item << c.name >><% if c.details %> --- << c.details >><% endif %><% if c.url %> (\href{<< c.url >>}{link})<% endif %>
+
+<% endfor %>
+\end{itemize}
+<% endif %>
+<% if additional_experience %>
+
+\section{Additional Experience}
+<% for e in additional_experience %>
+\entryhead{<< e.role >>}{<< e.dates >>}{<< e.company >>}{<< e.location >>}
+<% if e.bullets %>
+\begin{itemize}
+<% for b in e.bullets %>
+  \item << b >>
+<% endfor %>
+\end{itemize}
+<% endif %>
+<% endfor %>
+<% endif %>
+
+\end{document}
