@@ -437,7 +437,7 @@ def test_a_job_with_no_tailored_resume_says_so(client):
     assert "no tailored resume" in response.json()["detail"]
 
 
-def test_tailoring_again_replaces_the_earlier_result(client, fake_gemini, monkeypatch):
+def test_tailoring_again_makes_the_new_result_the_latest(client, fake_gemini, monkeypatch):
     save_profile(client)
     job_id = save_job(client)
     first = client.post(f"/api/jobs/{job_id}/tailor", headers=SESSION).json()

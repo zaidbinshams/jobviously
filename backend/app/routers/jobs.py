@@ -7,7 +7,7 @@ from app.deps import Conn, SessionId
 from app.schemas.analysis import JobAnalysis, KeywordMatch, SkillChoiceInput, SkillInput
 from app.schemas.jobs import MAX_JOBS_PER_SESSION, Job, JobFileText, JobInput, JobSummary
 from app.schemas.profile import Profile
-from app.schemas.tailoring import Tailoring
+from app.schemas.tailoring import Tailoring, TailoringSummary
 from app.services import (
     job_file,
     job_store,
@@ -145,7 +145,7 @@ def add_skill_to_profile(job_id: str, data: SkillInput, session_id: SessionId, c
 
 @router.post("/{job_id}/tailor", response_model=Tailoring, status_code=status.HTTP_201_CREATED)
 def tailor_job(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
-    """Ask the AI to pick, order and reword what the profile says for this job. Replaces an earlier result."""
+    """Ask the AI to pick, order and reword what the profile says for this job. Saved as a new version."""
     job, profile = _job_and_profile(conn, session_id, job_id)
     choices = skill_choices.get_choices(conn, job.id)
     job_skills = sorted(skill for skill, choice in choices.items() if choice == "this_job")
@@ -155,7 +155,7 @@ def tailor_job(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
 
 @router.get("/{job_id}/tailoring", response_model=Tailoring)
 def read_tailoring(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
-    """The tailored resume saved for this job."""
+    """The latest tailored resume saved for this job."""
     job = job_store.get_job(conn, session_id, job_id)
     if job is None:
         raise NOT_FOUND
@@ -165,18 +165,66 @@ def read_tailoring(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
     return saved
 
 
+NO_SUCH_VERSION = HTTPException(status_code=404, detail="This job has no saved version with that id.")
+
+
+@router.get("/{job_id}/tailorings", response_model=list[TailoringSummary])
+def list_tailorings(job_id: str, session_id: SessionId, conn: Conn) -> list[TailoringSummary]:
+    """Every saved version of this job's tailored resume, newest first. Empty when there is none yet."""
+    job = job_store.get_job(conn, session_id, job_id)
+    if job is None:
+        raise NOT_FOUND
+    return tailoring_store.list_versions(conn, job.id)
+
+
+@router.get("/{job_id}/tailorings/{tailoring_id}", response_model=Tailoring)
+def read_tailoring_version(job_id: str, tailoring_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
+    """One saved version of this job's tailored resume."""
+    job = job_store.get_job(conn, session_id, job_id)
+    if job is None:
+        raise NOT_FOUND
+    saved = tailoring_store.get(conn, job.id, tailoring_id)
+    if saved is None:
+        raise NO_SUCH_VERSION
+    return saved
+
+
+@router.delete("/{job_id}/tailorings/{tailoring_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_tailoring_version(job_id: str, tailoring_id: str, session_id: SessionId, conn: Conn) -> Response:
+    """Delete one saved version. The profile and the other versions are not touched."""
+    job = job_store.get_job(conn, session_id, job_id)
+    if job is None:
+        raise NOT_FOUND
+    if not tailoring_store.delete(conn, job.id, tailoring_id):
+        raise NO_SUCH_VERSION
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 Layout = Literal["classic", "mine"]
 LayoutParam = Annotated[
     Layout, Query(description="'classic' is Jobviously's own layout. 'mine' is the layout you uploaded.")
 ]
 
 
-def _resume_source(conn: Conn, session_id: str, job_id: str, layout: Layout) -> tuple[Profile, str]:
+VersionParam = Annotated[
+    str | None,
+    Query(description="The id of a saved version to download. Leave it out for the latest one."),
+]
+
+
+def _resume_source(
+    conn: Conn, session_id: str, job_id: str, layout: Layout, version: str | None = None
+) -> tuple[Profile, str]:
     """The LaTeX source of this job's tailored resume in the chosen layout, and the profile it was made from."""
     job, profile = _job_and_profile(conn, session_id, job_id)
-    saved = tailoring_store.get_latest(conn, job.id)
-    if saved is None:
-        raise HTTPException(status_code=404, detail="This job has no tailored resume yet.")
+    if version is None:
+        saved = tailoring_store.get_latest(conn, job.id)
+        if saved is None:
+            raise HTTPException(status_code=404, detail="This job has no tailored resume yet.")
+    else:
+        saved = tailoring_store.get(conn, job.id, version)
+        if saved is None:
+            raise NO_SUCH_VERSION
     custom = None
     if layout == "mine":
         custom = layout_store.get(conn, session_id)
@@ -219,14 +267,19 @@ def _fit_headers(fitted: latex_fit.Fitted) -> dict[str, str]:
     responses={200: {"content": {"application/x-tex": {}}, "description": "The LaTeX source of the tailored resume."}},
 )
 def download_latex(
-    job_id: str, session_id: SessionId, conn: Conn, layout: LayoutParam = "classic", fit: FitParam = True
+    job_id: str,
+    session_id: SessionId,
+    conn: Conn,
+    layout: LayoutParam = "classic",
+    fit: FitParam = True,
+    version: VersionParam = None,
 ) -> Response:
     """The tailored resume as LaTeX source, to edit or compile yourself.
 
     With `fit` on, this is the same source the PDF is built from, including any spacing that was tightened.
     If the server cannot build a PDF, the source as it is comes back.
     """
-    profile, source = _resume_source(conn, session_id, job_id, layout)
+    profile, source = _resume_source(conn, session_id, job_id, layout, version)
     headers = {"Content-Disposition": f'attachment; filename="{_file_name(profile, "tex")}"'}
     if fit:
         try:
@@ -244,7 +297,12 @@ def download_latex(
     responses={200: {"content": {"application/pdf": {}}, "description": "The tailored resume as a PDF."}},
 )
 def download_pdf(
-    job_id: str, session_id: SessionId, conn: Conn, layout: LayoutParam = "classic", fit: FitParam = True
+    job_id: str,
+    session_id: SessionId,
+    conn: Conn,
+    layout: LayoutParam = "classic",
+    fit: FitParam = True,
+    version: VersionParam = None,
 ) -> Response:
     """The tailored resume as a PDF.
 
@@ -252,7 +310,7 @@ def download_pdf(
     spacing is tightened step by step until it fits (X-Fit-Changes says what was tightened). If it still does not fit,
     the tightest version comes back with X-Overflow-Lines, the number of lines on the extra pages.
     """
-    profile, source = _resume_source(conn, session_id, job_id, layout)
+    profile, source = _resume_source(conn, session_id, job_id, layout, version)
     try:
         fitted = latex_fit.fit_to_one_page(source) if fit else latex_fit.build(source)
     except latex_compile.LatexError as exc:

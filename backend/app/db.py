@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS job_skill_choices (
     PRIMARY KEY (job_id, skill)
 );
 
--- The tailored resume of a job. A job has one for now; it is a table of its own so that keeping several versions later needs no change here.
+-- The saved versions of a job's tailored resume, newest last. A job keeps the latest few.
 CREATE TABLE IF NOT EXISTS tailorings (
     id         TEXT PRIMARY KEY,
     job_id     TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,

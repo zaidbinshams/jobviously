@@ -1,4 +1,4 @@
-import type { TailoredResume } from '../api/types.ts'
+import type { TailoredResume, Tailoring, TailoringSummary } from '../api/types.ts'
 
 /** What differs between a tailored resume and the profile it came from. */
 export type Differences = {
@@ -36,4 +36,15 @@ export function summaryText(found: Differences): string {
   if (found.leftOut > 0) parts.push(`${found.leftOut} ${found.leftOut === 1 ? 'item' : 'items'} left out`)
   if (found.refused > 0) parts.push(`${found.refused} ${found.refused === 1 ? 'rewording' : 'rewordings'} refused`)
   return parts.length === 0 ? '' : `Compared with your profile: ${parts.join(', ')}.`
+}
+
+/** The list line of a version, made from the version itself. */
+export function versionSummary(tailoring: Tailoring): TailoringSummary {
+  return {
+    id: tailoring.id,
+    job_id: tailoring.job_id,
+    created_at: tailoring.created_at,
+    bullets_reworded: differences(tailoring.resume).reworded,
+    overview: tailoring.resume.overview,
+  }
 }

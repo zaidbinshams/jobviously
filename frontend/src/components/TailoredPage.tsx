@@ -2,11 +2,29 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import { describeError } from '../api/errors.ts'
-import { downloadResumeLatex, downloadResumePdf, getJob, getTailoring, tailorJob } from '../api/jobs.ts'
-import type { Job, LayoutChoice, TailoredBullet, TailoredEntry, TailoredResume, Tailoring } from '../api/types.ts'
+import {
+  deleteTailoring,
+  downloadResumeLatex,
+  downloadResumePdf,
+  getJob,
+  getTailoring,
+  getTailoringVersion,
+  listTailorings,
+  tailorJob,
+} from '../api/jobs.ts'
+import type {
+  Job,
+  LayoutChoice,
+  TailoredBullet,
+  TailoredEntry,
+  TailoredResume,
+  Tailoring,
+  TailoringSummary,
+} from '../api/types.ts'
+import { formatDateTime } from '../lib/dates.ts'
 import { fitNotice } from '../lib/fitNotice.ts'
 import { saveFile } from '../lib/saveFile.ts'
-import { differences, summaryText } from '../lib/tailoredSummary.ts'
+import { differences, summaryText, versionSummary } from '../lib/tailoredSummary.ts'
 import { diffWords } from '../lib/wordDiff.ts'
 import Icon from './Icon.tsx'
 import LayoutPicker from './LayoutPicker.tsx'
@@ -14,7 +32,8 @@ import LayoutPicker from './LayoutPicker.tsx'
 type State =
   | { status: 'loading' }
   | { status: 'failed'; message: string }
-  | { status: 'ready'; job: Job; tailoring: Tailoring | null }
+  // `tailoring` is the version on screen. `versions` lists every saved version, newest first.
+  | { status: 'ready'; job: Job; tailoring: Tailoring | null; versions: TailoringSummary[] }
 
 // `moved_from` is where the role is saved in the profile, so the note says where it went.
 const MOVED_NOTE = {
@@ -239,6 +258,89 @@ function Result({ resume }: { resume: TailoredResume }) {
   )
 }
 
+/** How many versions of one job the server keeps. Saving another removes the oldest. */
+const KEPT_VERSIONS = 10
+
+type VersionsProps = {
+  versions: TailoringSummary[]
+  /** The version on screen, if any. */
+  currentId: string | null
+  busy: boolean
+  error: string | undefined
+  confirming: boolean
+  onOpen: (id: string) => void
+  onAskDelete: () => void
+  onCancelDelete: () => void
+  onDelete: () => void
+}
+
+/** The saved versions of this job: open one, or delete the one on screen. */
+function Versions({ versions, currentId, busy, error, confirming, onOpen, onAskDelete, onCancelDelete, onDelete }: VersionsProps) {
+  const current = versions.find((version) => version.id === currentId)
+  return (
+    <section className="tailored-section" aria-label="Versions">
+      <h2 className="section-title">Versions</h2>
+      <p className="fine-print">
+        Each time you tailor, the result is saved as a new version. Jobviously keeps the latest {KEPT_VERSIONS}.
+      </p>
+      <ul className="version-list">
+        {versions.map((version, index) => (
+          <li key={version.id}>
+            <button
+              className="version-button"
+              type="button"
+              aria-pressed={version.id === currentId}
+              disabled={busy}
+              onClick={() => onOpen(version.id)}
+            >
+              <span className="version-when">
+                {formatDateTime(version.created_at)}
+                {index === 0 && ' (latest)'}
+              </span>
+              <span className="version-note">
+                {version.bullets_reworded === 0
+                  ? 'No bullets reworded'
+                  : `${version.bullets_reworded} ${version.bullets_reworded === 1 ? 'bullet' : 'bullets'} reworded`}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {current &&
+        (confirming ? (
+          <div className="notice notice--warn" role="alert">
+            <Icon name="warning" />
+            <div className="notice-body">
+              <p>Delete the version from {formatDateTime(current.created_at)}? This cannot be undone.</p>
+              <div className="screen-actions">
+                <button className="button" type="button" disabled={busy} onClick={onDelete}>
+                  {busy ? 'Deleting…' : 'Yes, delete it'}
+                </button>
+                <button className="button button--quiet" type="button" disabled={busy} onClick={onCancelDelete}>
+                  Keep it
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="screen-actions">
+            <button className="button button--quiet" type="button" disabled={busy} onClick={onAskDelete}>
+              Delete this version
+            </button>
+          </div>
+        ))}
+      {error && (
+        <div className="notice notice--error" role="alert">
+          <Icon name="error" />
+          <div className="notice-body">
+            <p>{error}</p>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 /** After this long, tell the user why it is still going. Gemini sometimes needs a few tries. */
 const SLOW_AFTER_MS = 15_000
 
@@ -301,18 +403,25 @@ function Tailored({ jobId }: { jobId: string }) {
   const [layout, setLayout] = useState<LayoutChoice>('classic')
   // Whether a resume that is too long is tightened (spacing only, never the words) until it fits on one page.
   const [fit, setFit] = useState(true)
+  // Opening or deleting a saved version: whether it is under way, what went wrong, and whether a delete awaits a yes.
+  const [versionBusy, setVersionBusy] = useState(false)
+  const [versionError, setVersionError] = useState<string>()
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    Promise.allSettled([getJob(jobId, signal), getTailoring(jobId, signal)]).then(([job, tailoring]) => {
+    const requests = [getJob(jobId, signal), getTailoring(jobId, signal), listTailorings(jobId, signal)] as const
+    Promise.allSettled(requests).then(([job, tailoring, listed]) => {
       if (signal.aborted) return
+      // The list of versions is a convenience: without it the page still shows the latest result.
+      const versions = listed.status === 'fulfilled' ? listed.value : []
       if (job.status === 'rejected') {
         setState({ status: 'failed', message: describeError(job.reason) })
       } else if (tailoring.status === 'fulfilled') {
-        setState({ status: 'ready', job: job.value, tailoring: tailoring.value })
+        setState({ status: 'ready', job: job.value, tailoring: tailoring.value, versions })
       } else if (tailoring.reason instanceof ApiError && tailoring.reason.status === 404) {
-        setState({ status: 'ready', job: job.value, tailoring: null }) // the job exists; nothing tailored yet
+        setState({ status: 'ready', job: job.value, tailoring: null, versions }) // the job exists; nothing tailored yet
       } else {
         setState({ status: 'failed', message: describeError(tailoring.reason) })
       }
@@ -326,7 +435,16 @@ function Tailored({ jobId }: { jobId: string }) {
     setNeedsProfile(false)
     try {
       const tailoring = await tailorJob(jobId)
-      setState((current) => (current.status === 'ready' ? { ...current, tailoring } : current))
+      // The server's list knows which old version dropped out. If it cannot be read, add the new one to what is shown.
+      const listed = await listTailorings(jobId).catch(() => null)
+      setState((current) =>
+        current.status === 'ready'
+          ? { ...current, tailoring, versions: listed ?? [versionSummary(tailoring), ...current.versions] }
+          : current,
+      )
+      setBuilt(null) // what was said about the last PDF belongs to the version that was on screen
+      setConfirmDelete(false)
+      setVersionError(undefined)
     } catch (failure) {
       setTailorError(describeError(failure))
       setNeedsProfile(failure instanceof ApiError && failure.status === 409)
@@ -335,11 +453,57 @@ function Tailored({ jobId }: { jobId: string }) {
     }
   }
 
+  // Downloads name the version only when it is not the latest, so the latest keeps its plain address.
+  const shown = state.status === 'ready' ? state : null
+  const latestId = shown?.versions[0]?.id
+  const olderVersionId = shown?.tailoring && latestId && shown.tailoring.id !== latestId ? shown.tailoring.id : undefined
+
+  const openVersion = async (tailoringId: string) => {
+    setVersionBusy(true)
+    setVersionError(undefined)
+    setConfirmDelete(false)
+    try {
+      const opened = await getTailoringVersion(jobId, tailoringId)
+      setState((current) => (current.status === 'ready' ? { ...current, tailoring: opened } : current))
+      setBuilt(null)
+    } catch (failure) {
+      setVersionError(describeError(failure))
+    } finally {
+      setVersionBusy(false)
+    }
+  }
+
+  const deleteVersion = async () => {
+    if (state.status !== 'ready' || !state.tailoring) return
+    const doomed = state.tailoring.id
+    const remaining = state.versions.filter((version) => version.id !== doomed)
+    setVersionBusy(true)
+    setVersionError(undefined)
+    try {
+      await deleteTailoring(jobId, doomed)
+      setConfirmDelete(false)
+      setBuilt(null)
+      // It is gone. Show the newest of the others, if it can be opened; if not, the list still offers each one.
+      setState((current) => (current.status === 'ready' ? { ...current, tailoring: null, versions: remaining } : current))
+      if (remaining.length > 0) {
+        const next = await getTailoringVersion(jobId, remaining[0].id)
+        setState((current) => (current.status === 'ready' ? { ...current, tailoring: next } : current))
+      }
+    } catch (failure) {
+      setVersionError(describeError(failure))
+    } finally {
+      setVersionBusy(false)
+    }
+  }
+
   const download = async (kind: 'pdf' | 'tex') => {
     setMaking(kind)
     setDownloadError(undefined)
     try {
-      const file = kind === 'pdf' ? await downloadResumePdf(jobId, layout, fit) : await downloadResumeLatex(jobId, layout, fit)
+      const file =
+        kind === 'pdf'
+          ? await downloadResumePdf(jobId, layout, fit, olderVersionId)
+          : await downloadResumeLatex(jobId, layout, fit, olderVersionId)
       saveFile(file, kind === 'pdf' ? 'resume.pdf' : 'resume.tex')
       if (kind === 'pdf' && file.pages !== null) {
         setBuilt({ pages: file.pages, fitChanges: file.fitChanges, overflowLines: file.overflowLines, fit })
@@ -383,7 +547,8 @@ function Tailored({ jobId }: { jobId: string }) {
     )
   }
 
-  const { job, tailoring } = state
+  const { job, tailoring, versions } = state
+  const olderMade = olderVersionId && tailoring ? formatDateTime(tailoring.created_at) : null
   return (
     <article className="sheet">
       <p className="crumb">
@@ -415,7 +580,7 @@ function Tailored({ jobId }: { jobId: string }) {
             )}
           </div>
           {tailoring ? (
-            <p className="fine-print">Tailoring again replaces this result.</p>
+            <p className="fine-print">Tailoring again saves a new version. Your earlier versions are kept.</p>
           ) : (
             <p className="fine-print">
               The AI picks and orders what is already in your profile for this job, and may reword some bullets. It cannot
@@ -424,6 +589,30 @@ function Tailored({ jobId }: { jobId: string }) {
             </p>
           )}
         </>
+      )}
+
+      {!working && versions.length > 0 && (tailoring === null || versions.length > 1) && (
+        <Versions
+          versions={versions}
+          currentId={tailoring?.id ?? null}
+          busy={versionBusy}
+          error={versionError}
+          confirming={confirmDelete}
+          onOpen={(id) => void openVersion(id)}
+          onAskDelete={() => setConfirmDelete(true)}
+          onCancelDelete={() => setConfirmDelete(false)}
+          onDelete={() => void deleteVersion()}
+        />
+      )}
+      {olderMade && !working && (
+        <div className="notice notice--warn" role="status">
+          <Icon name="warning" />
+          <div className="notice-body">
+            <p>
+              This is an older version, made on {olderMade}. The downloads below use this version, not the latest one.
+            </p>
+          </div>
+        </div>
       )}
 
       {tailoring && !working && (

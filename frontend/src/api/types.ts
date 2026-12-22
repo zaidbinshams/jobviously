@@ -228,6 +228,17 @@ export type Tailoring = {
   resume: TailoredResume
 }
 
+/** One line of a job's list of saved versions. */
+export type TailoringSummary = {
+  id: string
+  job_id: string
+  created_at: string
+  /** How many bullets the AI reworded in this version. */
+  bullets_reworded: number
+  /** The AI's own note on what it emphasised. May be empty. */
+  overview: string
+}
+
 /** A resume layout the user uploaded as LaTeX. The template made from it stays on the server. */
 export type CustomLayout = {
   /** The name of the file that was uploaded. */
@@ -355,6 +366,13 @@ export const SCHEMA_FIELDS = {
     created_at: true,
     resume: true,
   } satisfies Record<keyof Tailoring, true>,
+  TailoringSummary: {
+    id: true,
+    job_id: true,
+    created_at: true,
+    bullets_reworded: true,
+    overview: true,
+  } satisfies Record<keyof TailoringSummary, true>,
   CustomLayout: {
     name: true,
     created_at: true,

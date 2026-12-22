@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Job, TailoredResume, Tailoring } from '../api/types.ts'
+import type { Job, TailoredResume, Tailoring, TailoringSummary } from '../api/types.ts'
 import { jsonResponse, mockApi } from '../test/mockApi.ts'
 import { renderApp } from '../test/renderApp.tsx'
 
@@ -90,7 +90,7 @@ function pdf(pages: number, filename = 'Jane Doe resume.pdf', extra: Record<stri
     })
 }
 
-function open(overrides: Record<string, () => Response> = {}) {
+function open(overrides: NonNullable<Parameters<typeof mockApi>[0]> = {}) {
   return mockApi({
     'GET /api/jobs/:id': () => jsonResponse(job),
     'GET /api/jobs/:id/tailoring': () => jsonResponse(saved),
@@ -304,7 +304,7 @@ describe('Tailored resume page', () => {
     expect(await screen.findByRole('region', { name: 'Experience' })).toBeInTheDocument()
     expect(calls.some((call) => call.method === 'POST' && call.path === '/api/jobs/job000000001/tailor')).toBe(true)
     expect(screen.getByRole('button', { name: 'Tailor again' })).toBeInTheDocument()
-    expect(screen.getByText('Tailoring again replaces this result.')).toBeInTheDocument()
+    expect(screen.getByText('Tailoring again saves a new version. Your earlier versions are kept.')).toBeInTheDocument()
   })
 
   it('shows progress while the AI works', async () => {
@@ -359,6 +359,152 @@ describe('Tailored resume page', () => {
     renderApp('/jobs/job000000001/tailored')
 
     expect(await screen.findByRole('link', { name: 'Back to Backend Engineer' })).toHaveAttribute('href', '/jobs/job000000001')
+  })
+
+  describe('saved versions', () => {
+    const older: Tailoring = {
+      ...saved,
+      id: 't0000000000',
+      created_at: '2026-12-21T10:00:00Z',
+      resume: { ...resume, overview: 'Older note.', achievements: ['Older award.'] },
+    }
+    const summaries: TailoringSummary[] = [
+      { id: saved.id, job_id: job.id, created_at: saved.created_at, bullets_reworded: 1, overview: resume.overview },
+      { id: older.id, job_id: job.id, created_at: older.created_at, bullets_reworded: 0, overview: 'Older note.' },
+    ]
+    const withVersions = (overrides: NonNullable<Parameters<typeof mockApi>[0]> = {}) =>
+      open({
+        'GET /api/jobs/:id/tailorings': () => jsonResponse(summaries),
+        'GET /api/jobs/:id/tailorings/:tid': ({ params }) => jsonResponse(params.tid === older.id ? older : saved),
+        'DELETE /api/jobs/:id/tailorings/:tid': () => new Response(null, { status: 204 }),
+        ...overrides,
+      })
+
+    it('lists the versions newest first, marks the latest and the one on screen, and says how many bullets were reworded', async () => {
+      withVersions()
+      renderApp('/jobs/job000000001/tailored')
+
+      const list = await screen.findByRole('region', { name: 'Versions' })
+      const buttons = within(list).getAllByRole('button', { pressed: undefined }).filter((b) => b.classList.contains('version-button'))
+      expect(buttons).toHaveLength(2)
+      expect(buttons[0]).toHaveTextContent(/\(latest\)/)
+      expect(buttons[0]).toHaveTextContent('1 bullet reworded')
+      expect(buttons[1]).toHaveTextContent('No bullets reworded')
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'false')
+      expect(within(list).getByText(/keeps the latest 10/)).toBeInTheDocument()
+    })
+
+    it('shows no list while there is only one version', async () => {
+      open({ 'GET /api/jobs/:id/tailorings': () => jsonResponse([summaries[0]]) })
+      renderApp('/jobs/job000000001/tailored')
+
+      await screen.findByRole('region', { name: 'Experience' })
+      expect(screen.queryByRole('region', { name: 'Versions' })).not.toBeInTheDocument()
+    })
+
+    it('still shows the latest result when the list of versions cannot be read', async () => {
+      open({ 'GET /api/jobs/:id/tailorings': () => jsonResponse({ detail: 'Something went wrong.' }, 500) })
+      renderApp('/jobs/job000000001/tailored')
+
+      expect(await screen.findByRole('region', { name: 'Experience' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Versions' })).not.toBeInTheDocument()
+    })
+
+    it('opens an earlier version, and says it is not the latest', async () => {
+      withVersions()
+      renderApp('/jobs/job000000001/tailored')
+
+      const list = await screen.findByRole('region', { name: 'Versions' })
+      expect(screen.queryByText(/This is an older version/)).not.toBeInTheDocument()
+      await userEvent.click(within(list).getByRole('button', { name: /No bullets reworded/ }))
+
+      expect(await screen.findByText('Older award.')).toBeInTheDocument()
+      expect(screen.getByText(/This is an older version, made on/)).toBeInTheDocument()
+      expect(within(list).getByRole('button', { name: /No bullets reworded/ })).toHaveAttribute('aria-pressed', 'true')
+      // Back to the latest: the warning goes.
+      await userEvent.click(within(list).getByRole('button', { name: /\(latest\)/ }))
+      expect(await screen.findByText('Won the national maths prize.')).toBeInTheDocument()
+      expect(screen.queryByText(/This is an older version/)).not.toBeInTheDocument()
+    })
+
+    it('downloads the version on screen: an older one is named, the latest is not', async () => {
+      const { calls } = withVersions({ 'GET /api/jobs/:id/tailoring/pdf': pdf(1) })
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+      await screen.findByText('The PDF fits on one page.')
+      await userEvent.click(within(screen.getByRole('region', { name: 'Versions' })).getByRole('button', { name: /No bullets reworded/ }))
+      await screen.findByText(/This is an older version/)
+      await userEvent.click(screen.getByRole('button', { name: 'Download PDF' }))
+      await screen.findByText('The PDF fits on one page.')
+
+      const pdfCalls = calls.filter((call) => call.path.includes('/tailoring/pdf')).map((call) => call.path)
+      expect(pdfCalls).toEqual([
+        '/api/jobs/job000000001/tailoring/pdf',
+        '/api/jobs/job000000001/tailoring/pdf?version=t0000000000',
+      ])
+    })
+
+    it('asks before deleting, and keeps the version when the answer is no', async () => {
+      const { calls } = withVersions()
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete this version' }))
+      expect(screen.getByText(/Delete the version from .*\? This cannot be undone\./)).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Keep it' }))
+
+      expect(screen.getByRole('button', { name: 'Delete this version' })).toBeInTheDocument()
+      expect(calls.some((call) => call.method === 'DELETE')).toBe(false)
+    })
+
+    it('deletes the version on screen and shows the next one', async () => {
+      const { calls } = withVersions()
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete this version' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }))
+
+      expect(await screen.findByText('Older award.')).toBeInTheDocument()
+      expect(calls.some((call) => call.method === 'DELETE' && call.path === '/api/jobs/job000000001/tailorings/t0000000001')).toBe(true)
+      // One version is left, so there is no list to choose from.
+      expect(screen.queryByRole('region', { name: 'Versions' })).not.toBeInTheDocument()
+    })
+
+    it('shows why a version could not be opened, and keeps what was on screen', async () => {
+      withVersions({ 'GET /api/jobs/:id/tailorings/:tid': () => jsonResponse({ detail: 'This job has no saved version with that id.' }, 404) })
+      renderApp('/jobs/job000000001/tailored')
+
+      const list = await screen.findByRole('region', { name: 'Versions' })
+      await userEvent.click(within(list).getByRole('button', { name: /No bullets reworded/ }))
+
+      expect(await screen.findByText('This job has no saved version with that id.')).toBeInTheDocument()
+      expect(screen.getByText('Won the national maths prize.')).toBeInTheDocument()
+    })
+
+    it('adds the new version to the list when the job is tailored again', async () => {
+      const fresh: Tailoring = { ...saved, id: 't0000000002', created_at: '2026-12-23T09:00:00Z' }
+      const grown: TailoringSummary[] = [
+        { ...summaries[0], id: fresh.id, created_at: fresh.created_at },
+        ...summaries,
+      ]
+      let tailored = false
+      withVersions({
+        'POST /api/jobs/:id/tailor': () => {
+          tailored = true
+          return jsonResponse(fresh, 201)
+        },
+        'GET /api/jobs/:id/tailorings': () => jsonResponse(tailored ? grown : summaries),
+      })
+      renderApp('/jobs/job000000001/tailored')
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Tailor again' }))
+
+      await waitFor(() => {
+        const list = screen.getByRole('region', { name: 'Versions' })
+        expect(within(list).getAllByRole('button').filter((b) => b.classList.contains('version-button'))).toHaveLength(3)
+      })
+    })
   })
 
   describe('downloads', () => {

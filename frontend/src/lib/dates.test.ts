@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate } from './dates.ts'
+import { formatDate, formatDateTime } from './dates.ts'
 
 describe('formatDate', () => {
   it('writes a short readable date', () => {
@@ -9,5 +9,16 @@ describe('formatDate', () => {
 
   it('returns nothing for something that is not a date', () => {
     expect(formatDate('not a date')).toBe('')
+  })
+})
+
+describe('formatDateTime', () => {
+  it('writes the date and the time of day', () => {
+    // The time depends on the viewer's time zone, so only the shape is checked.
+    expect(formatDateTime('2026-12-21T12:00:00Z')).toMatch(/^(20|21|22) Dec 2026, \d{2}:\d{2}$/)
+  })
+
+  it('returns nothing for something that is not a date', () => {
+    expect(formatDateTime('not a date')).toBe('')
   })
 })

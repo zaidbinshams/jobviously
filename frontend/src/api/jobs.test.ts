@@ -3,12 +3,15 @@ import { ApiError } from './client.ts'
 import {
   createJob,
   deleteJob,
+  deleteTailoring,
   downloadResumeLatex,
   downloadResumePdf,
   extractJobText,
   getJob,
   getTailoring,
+  getTailoringVersion,
   listJobs,
+  listTailorings,
   tailorJob,
   updateJob,
 } from './jobs.ts'
@@ -113,6 +116,44 @@ describe('jobs API', () => {
     stub(json({ detail: 'This job has no tailored resume yet.' }, 404))
 
     await expect(getTailoring(job.id)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it('lists the saved versions of a job', async () => {
+    const versions = [{ id: 't2', job_id: job.id, created_at: '2026-12-22T10:00:00Z', bullets_reworded: 1, overview: '' }]
+    const fetchMock = stub(json(versions))
+
+    await expect(listTailorings(job.id)).resolves.toEqual(versions)
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs/abc123def456/tailorings')
+  })
+
+  it('opens one saved version', async () => {
+    const fetchMock = stub(json({ id: 't1', job_id: job.id }))
+
+    await expect(getTailoringVersion(job.id, 't1')).resolves.toEqual({ id: 't1', job_id: job.id })
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs/abc123def456/tailorings/t1')
+  })
+
+  it('deletes one saved version', async () => {
+    const fetchMock = stub(new Response(null, { status: 204 }))
+
+    await expect(deleteTailoring(job.id, 't1')).resolves.toBeUndefined()
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/jobs/abc123def456/tailorings/t1')
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE')
+  })
+
+  it('downloads a chosen version by naming it, and the latest with no extra query', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('x'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await downloadResumePdf(job.id, 'classic', true, 't1')
+    await downloadResumeLatex(job.id, 'mine', false, 't1')
+    await downloadResumePdf(job.id)
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      '/api/jobs/abc123def456/tailoring/pdf?version=t1',
+      '/api/jobs/abc123def456/tailoring/latex?version=t1&layout=mine&fit=false',
+      '/api/jobs/abc123def456/tailoring/pdf',
+    ])
   })
 
   it('asks for a tailored resume with a POST', async () => {

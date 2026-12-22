@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TailoredBullet, TailoredEntry, TailoredResume } from '../api/types.ts'
-import { differences, summaryText } from './tailoredSummary.ts'
+import { differences, summaryText, versionSummary } from './tailoredSummary.ts'
 
 const bullet = (over: Partial<TailoredBullet> = {}): TailoredBullet => ({
   id: 'b',
@@ -60,5 +60,19 @@ describe('summaryText', () => {
     expect(summaryText({ reworded: 2, bulletsReordered: 3, entriesReordered: 2, leftOut: 4, refused: 2 })).toBe(
       'Compared with your profile: 2 bullets reworded, 3 bullets in a different order, 2 roles or projects in a different order, 4 items left out, 2 rewordings refused.',
     )
+  })
+})
+
+describe('versionSummary', () => {
+  it('makes the list line of a version from the version', () => {
+    const made = resume({ overview: 'Put the API work first.', experience: [entry({ bullets: [bullet({ changed: true }), bullet()] })] })
+
+    expect(versionSummary({ id: 't1', job_id: 'j1', created_at: '2026-12-22T10:00:00Z', resume: made })).toEqual({
+      id: 't1',
+      job_id: 'j1',
+      created_at: '2026-12-22T10:00:00Z',
+      bullets_reworded: 1,
+      overview: 'Put the API work first.',
+    })
   })
 })

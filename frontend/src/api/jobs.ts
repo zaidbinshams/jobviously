@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest, type Download } from './client.ts'
-import type { Job, JobAnalysis, JobFileText, JobInput, JobSummary, LayoutChoice, SkillChoice, Tailoring } from './types.ts'
+import type { Job, JobAnalysis, JobFileText, JobInput, JobSummary, LayoutChoice, SkillChoice, Tailoring, TailoringSummary } from './types.ts'
 
 /** This browser's saved jobs, newest first, without the description text. */
 export function listJobs(signal?: AbortSignal): Promise<JobSummary[]> {
@@ -54,22 +54,42 @@ export function addSkillToProfile(jobId: string, skill: string): Promise<JobAnal
   })
 }
 
-/** The tailored resume saved for this job. Rejects with a 404 ApiError when there is none yet. */
+/** The latest tailored resume saved for this job. Rejects with a 404 ApiError when there is none yet. */
 export function getTailoring(jobId: string, signal?: AbortSignal): Promise<Tailoring> {
   return apiRequest<Tailoring>(`/api/jobs/${encodeURIComponent(jobId)}/tailoring`, { signal })
 }
 
-/** Ask the AI to tailor the saved profile to this job. Takes up to a minute, and replaces an earlier result. */
+/** Every saved version of this job's tailored resume, newest first. Empty when the job was never tailored. */
+export function listTailorings(jobId: string, signal?: AbortSignal): Promise<TailoringSummary[]> {
+  return apiRequest<TailoringSummary[]>(`/api/jobs/${encodeURIComponent(jobId)}/tailorings`, { signal })
+}
+
+/** One saved version. Rejects with a 404 ApiError when the job has no version with that id. */
+export function getTailoringVersion(jobId: string, tailoringId: string, signal?: AbortSignal): Promise<Tailoring> {
+  return apiRequest<Tailoring>(`/api/jobs/${encodeURIComponent(jobId)}/tailorings/${encodeURIComponent(tailoringId)}`, {
+    signal,
+  })
+}
+
+/** Delete one saved version. The other versions and the profile are not touched. */
+export function deleteTailoring(jobId: string, tailoringId: string): Promise<void> {
+  return apiRequest<void>(`/api/jobs/${encodeURIComponent(jobId)}/tailorings/${encodeURIComponent(tailoringId)}`, {
+    method: 'DELETE',
+  })
+}
+
+/** Ask the AI to tailor the saved profile to this job. Takes up to a minute, and is saved as a new version. */
 export function tailorJob(jobId: string): Promise<Tailoring> {
   return apiRequest<Tailoring>(`/api/jobs/${encodeURIComponent(jobId)}/tailor`, { method: 'POST' })
 }
 
 /**
  * What the download asks for besides the resume itself. Jobviously's own layout and fitting on one page are the
- * defaults and need no query; the user's uploaded layout, or fitting switched off, are asked for by name.
+ * defaults and need no query; the user's uploaded layout, fitting switched off, or an earlier version are asked for by name.
  */
-function downloadQuery(layout: LayoutChoice, fit: boolean): string {
+function downloadQuery(layout: LayoutChoice, fit: boolean, version?: string): string {
   const params = new URLSearchParams()
+  if (version) params.set('version', version)
   if (layout === 'mine') params.set('layout', 'mine')
   if (!fit) params.set('fit', 'false')
   const query = params.toString()
@@ -80,11 +100,21 @@ function downloadQuery(layout: LayoutChoice, fit: boolean): string {
  * The tailored resume as a PDF (built on the server). `pages` says how long it came out. With `fit` on, a resume
  * that is too long is tightened (spacing only) until it fits on one page, and `fitChanges` says what was tightened.
  */
-export function downloadResumePdf(jobId: string, layout: LayoutChoice = 'classic', fit = true): Promise<Download> {
-  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/pdf${downloadQuery(layout, fit)}`)
+export function downloadResumePdf(
+  jobId: string,
+  layout: LayoutChoice = 'classic',
+  fit = true,
+  version?: string,
+): Promise<Download> {
+  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/pdf${downloadQuery(layout, fit, version)}`)
 }
 
 /** The tailored resume as LaTeX source: the same source the PDF is built from, tightened too when `fit` is on. */
-export function downloadResumeLatex(jobId: string, layout: LayoutChoice = 'classic', fit = true): Promise<Download> {
-  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/latex${downloadQuery(layout, fit)}`)
+export function downloadResumeLatex(
+  jobId: string,
+  layout: LayoutChoice = 'classic',
+  fit = true,
+  version?: string,
+): Promise<Download> {
+  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/latex${downloadQuery(layout, fit, version)}`)
 }

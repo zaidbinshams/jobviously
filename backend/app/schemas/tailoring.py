@@ -126,3 +126,15 @@ class Tailoring(BaseModel):
     job_id: str
     created_at: datetime
     resume: TailoredResume
+
+
+class TailoringSummary(BaseModel):
+    """One line of a job's list of saved versions."""
+
+    id: str
+    job_id: str
+    created_at: datetime
+    # How many bullets the AI reworded in this version.
+    bullets_reworded: int
+    # The AI's own note on what it emphasised. May be "".
+    overview: str

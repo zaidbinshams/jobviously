@@ -1207,6 +1207,41 @@
         "title": "Tailoring",
         "type": "object"
       },
+      "TailoringSummary": {
+        "description": "One line of a job's list of saved versions.",
+        "properties": {
+          "bullets_reworded": {
+            "title": "Bullets Reworded",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "overview": {
+            "title": "Overview",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "created_at",
+          "bullets_reworded",
+          "overview"
+        ],
+        "title": "TailoringSummary",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1763,7 +1798,7 @@
     },
     "/api/jobs/{job_id}/tailor": {
       "post": {
-        "description": "Ask the AI to pick, order and reword what the profile says for this job. Replaces an earlier result.",
+        "description": "Ask the AI to pick, order and reword what the profile says for this job. Saved as a new version.",
         "operationId": "tailor_job_api_jobs__job_id__tailor_post",
         "parameters": [
           {
@@ -1816,7 +1851,7 @@
     },
     "/api/jobs/{job_id}/tailoring": {
       "get": {
-        "description": "The tailored resume saved for this job.",
+        "description": "The latest tailored resume saved for this job.",
         "operationId": "read_tailoring_api_jobs__job_id__tailoring_get",
         "parameters": [
           {
@@ -1910,6 +1945,24 @@
             }
           },
           {
+            "description": "The id of a saved version to download. Leave it out for the latest one.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The id of a saved version to download. Leave it out for the latest one.",
+              "title": "Version"
+            }
+          },
+          {
             "in": "header",
             "name": "x-session-id",
             "required": true,
@@ -1987,6 +2040,24 @@
             }
           },
           {
+            "description": "The id of a saved version to download. Leave it out for the latest one.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The id of a saved version to download. Leave it out for the latest one.",
+              "title": "Version"
+            }
+          },
+          {
             "in": "header",
             "name": "x-session-id",
             "required": true,
@@ -2016,6 +2087,178 @@
           }
         },
         "summary": "Download Pdf",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/tailorings": {
+      "get": {
+        "description": "Every saved version of this job's tailored resume, newest first. Empty when there is none yet.",
+        "operationId": "list_tailorings_api_jobs__job_id__tailorings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TailoringSummary"
+                  },
+                  "title": "Response List Tailorings Api Jobs  Job Id  Tailorings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tailorings",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/tailorings/{tailoring_id}": {
+      "delete": {
+        "description": "Delete one saved version. The profile and the other versions are not touched.",
+        "operationId": "delete_tailoring_version_api_jobs__job_id__tailorings__tailoring_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tailoring_id",
+            "required": true,
+            "schema": {
+              "title": "Tailoring Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Tailoring Version",
+        "tags": [
+          "jobs"
+        ]
+      },
+      "get": {
+        "description": "One saved version of this job's tailored resume.",
+        "operationId": "read_tailoring_version_api_jobs__job_id__tailorings__tailoring_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "tailoring_id",
+            "required": true,
+            "schema": {
+              "title": "Tailoring Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tailoring"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Tailoring Version",
         "tags": [
           "jobs"
         ]
