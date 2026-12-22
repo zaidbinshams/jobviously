@@ -4,6 +4,7 @@ import { ApiError } from '../api/client.ts'
 import { describeError } from '../api/errors.ts'
 import { downloadResumeLatex, downloadResumePdf, getJob, getTailoring, tailorJob } from '../api/jobs.ts'
 import type { Job, LayoutChoice, TailoredBullet, TailoredEntry, TailoredResume, Tailoring } from '../api/types.ts'
+import { fitNotice } from '../lib/fitNotice.ts'
 import { saveFile } from '../lib/saveFile.ts'
 import Icon from './Icon.tsx'
 import LayoutPicker from './LayoutPicker.tsx'
@@ -223,6 +224,23 @@ export default function TailoredPage() {
   return <Tailored key={jobId} jobId={jobId} />
 }
 
+/** What came back with the last PDF: how long it is, what was tightened, how many lines were over, and whether fitting was on. */
+type Built = { pages: number; fitChanges: string[]; overflowLines: number | null; fit: boolean }
+
+/** What happened when the PDF was built: whether it fits on one page, and what was tightened to get it there. */
+function FitMessage({ built }: { built: Built }) {
+  const notice = fitNotice(built, built.fit)
+  return (
+    <div className={notice.ok ? 'notice notice--ok' : 'notice notice--warn'} role="status">
+      <Icon name={notice.ok ? 'check' : 'warning'} />
+      <div className="notice-body">
+        <p>{notice.message}</p>
+        {notice.detail && <p>{notice.detail}</p>}
+      </div>
+    </div>
+  )
+}
+
 function Tailored({ jobId }: { jobId: string }) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -232,9 +250,11 @@ function Tailored({ jobId }: { jobId: string }) {
   // Downloading the PDF or the LaTeX: which one is being made, what went wrong, and how long the last PDF was.
   const [making, setMaking] = useState<'pdf' | 'tex' | null>(null)
   const [downloadError, setDownloadError] = useState<string>()
-  const [pages, setPages] = useState<number | null>(null)
+  const [built, setBuilt] = useState<Built | null>(null)
   // Which layout the downloads use: Jobviously's own unless the user picks the one they uploaded.
   const [layout, setLayout] = useState<LayoutChoice>('classic')
+  // Whether a resume that is too long is tightened (spacing only, never the words) until it fits on one page.
+  const [fit, setFit] = useState(true)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -273,9 +293,11 @@ function Tailored({ jobId }: { jobId: string }) {
     setMaking(kind)
     setDownloadError(undefined)
     try {
-      const file = kind === 'pdf' ? await downloadResumePdf(jobId, layout) : await downloadResumeLatex(jobId, layout)
+      const file = kind === 'pdf' ? await downloadResumePdf(jobId, layout, fit) : await downloadResumeLatex(jobId, layout, fit)
       saveFile(file, kind === 'pdf' ? 'resume.pdf' : 'resume.tex')
-      if (kind === 'pdf') setPages(file.pages)
+      if (kind === 'pdf' && file.pages !== null) {
+        setBuilt({ pages: file.pages, fitChanges: file.fitChanges, overflowLines: file.overflowLines, fit })
+      }
     } catch (failure) {
       setDownloadError(describeError(failure))
     } finally {
@@ -365,9 +387,24 @@ function Tailored({ jobId }: { jobId: string }) {
             choice={layout}
             onChoice={(choice) => {
               setLayout(choice)
-              setPages(null) // the page count belongs to the PDF made in the other layout
+              setBuilt(null) // what was said about the last PDF belongs to the PDF made in the other layout
             }}
           />
+          <label className="layout-option">
+            <input
+              type="checkbox"
+              checked={fit}
+              onChange={(event) => {
+                setFit(event.target.checked)
+                setBuilt(null)
+              }}
+            />
+            <span>Fit to one page</span>
+          </label>
+          <p className="field-hint">
+            If the resume is too long, Jobviously tightens the spacing a little until it fits. It never changes your
+            words.
+          </p>
           <div className="screen-actions">
             <button className="button" type="button" disabled={making !== null} onClick={() => void download('pdf')}>
               {making === 'pdf' ? 'Building the PDF…' : 'Download PDF'}
@@ -384,18 +421,7 @@ function Tailored({ jobId }: { jobId: string }) {
               </div>
             </div>
           )}
-          {pages !== null && (
-            <div className={pages === 1 ? 'notice notice--ok' : 'notice notice--warn'} role="status">
-              <Icon name={pages === 1 ? 'check' : 'warning'} />
-              <div className="notice-body">
-                <p>
-                  {pages === 1
-                    ? 'The PDF fits on one page.'
-                    : `The PDF is ${pages} pages long. Fitting it to one page automatically comes in a later step.`}
-                </p>
-              </div>
-            </div>
-          )}
+          {built !== null && <FitMessage built={built} />}
         </section>
       )}
       {tailoring && !working && <Result resume={tailoring.resume} />}

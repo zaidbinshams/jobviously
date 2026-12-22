@@ -54,11 +54,18 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return (await response.json()) as T
 }
 
-/** A file the backend sent, with the name and page count it suggested (when it gave them). */
+/**
+ * A file the backend sent, with the name and page count it suggested (when it gave them) and, for a resume,
+ * what was tightened to fit it on one page and how many lines were still over.
+ */
 export type Download = {
   blob: Blob
   filename: string | null
   pages: number | null
+  /** Words such as 'lists', 'lines', 'margins' and 'font'. Empty when nothing was tightened. */
+  fitChanges: string[]
+  /** Lines on the pages after the first, when the resume still did not fit. */
+  overflowLines: number | null
 }
 
 /** Fetch a file (such as a PDF) as this browser's session. */
@@ -66,9 +73,12 @@ export async function apiDownload(path: string, init: RequestInit = {}): Promise
   const response = await send(path, init)
   const disposition = response.headers.get('Content-Disposition') ?? ''
   const pages = Number(response.headers.get('X-Page-Count'))
+  const overflow = Number(response.headers.get('X-Overflow-Lines'))
   return {
     blob: await response.blob(),
     filename: /filename="([^"]+)"/.exec(disposition)?.[1] ?? null,
     pages: Number.isInteger(pages) && pages > 0 ? pages : null,
+    fitChanges: (response.headers.get('X-Fit-Changes') ?? '').split(',').filter(Boolean),
+    overflowLines: Number.isInteger(overflow) && overflow > 0 ? overflow : null,
   }
 }

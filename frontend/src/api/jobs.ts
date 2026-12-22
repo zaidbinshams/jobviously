@@ -64,17 +64,27 @@ export function tailorJob(jobId: string): Promise<Tailoring> {
   return apiRequest<Tailoring>(`/api/jobs/${encodeURIComponent(jobId)}/tailor`, { method: 'POST' })
 }
 
-/** Jobviously's own layout needs no query; the user's uploaded layout is asked for by name. */
-function layoutQuery(layout: LayoutChoice): string {
-  return layout === 'mine' ? '?layout=mine' : ''
+/**
+ * What the download asks for besides the resume itself. Jobviously's own layout and fitting on one page are the
+ * defaults and need no query; the user's uploaded layout, or fitting switched off, are asked for by name.
+ */
+function downloadQuery(layout: LayoutChoice, fit: boolean): string {
+  const params = new URLSearchParams()
+  if (layout === 'mine') params.set('layout', 'mine')
+  if (!fit) params.set('fit', 'false')
+  const query = params.toString()
+  return query ? `?${query}` : ''
 }
 
-/** The tailored resume as a PDF (built on the server). `pages` says how long it came out. */
-export function downloadResumePdf(jobId: string, layout: LayoutChoice = 'classic'): Promise<Download> {
-  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/pdf${layoutQuery(layout)}`)
+/**
+ * The tailored resume as a PDF (built on the server). `pages` says how long it came out. With `fit` on, a resume
+ * that is too long is tightened (spacing only) until it fits on one page, and `fitChanges` says what was tightened.
+ */
+export function downloadResumePdf(jobId: string, layout: LayoutChoice = 'classic', fit = true): Promise<Download> {
+  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/pdf${downloadQuery(layout, fit)}`)
 }
 
-/** The tailored resume as LaTeX source. */
-export function downloadResumeLatex(jobId: string, layout: LayoutChoice = 'classic'): Promise<Download> {
-  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/latex${layoutQuery(layout)}`)
+/** The tailored resume as LaTeX source: the same source the PDF is built from, tightened too when `fit` is on. */
+export function downloadResumeLatex(jobId: string, layout: LayoutChoice = 'classic', fit = true): Promise<Download> {
+  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/latex${downloadQuery(layout, fit)}`)
 }

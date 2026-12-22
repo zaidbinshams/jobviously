@@ -164,4 +164,31 @@ describe('jobs API', () => {
       '/api/jobs/abc123def456/tailoring/pdf',
     ])
   })
+
+  it('asks for fitting to be switched off, with or without the uploaded layout', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('x'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await downloadResumePdf(job.id, 'classic', false)
+    await downloadResumeLatex(job.id, 'mine', false)
+    await downloadResumePdf(job.id, 'classic', true)
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      '/api/jobs/abc123def456/tailoring/pdf?fit=false',
+      '/api/jobs/abc123def456/tailoring/latex?layout=mine&fit=false',
+      '/api/jobs/abc123def456/tailoring/pdf',
+    ])
+  })
+
+  it('reads what was tightened and how many lines were over from the headers', async () => {
+    stub(new Response('%PDF', { headers: { 'X-Page-Count': '2', 'X-Fit-Changes': 'lists,lines', 'X-Overflow-Lines': '5' } }))
+
+    await expect(downloadResumePdf(job.id)).resolves.toMatchObject({ pages: 2, fitChanges: ['lists', 'lines'], overflowLines: 5 })
+  })
+
+  it('has nothing to report when the headers are absent or odd', async () => {
+    stub(new Response('%PDF', { headers: { 'X-Page-Count': '1', 'X-Overflow-Lines': 'lots' } }))
+
+    await expect(downloadResumePdf(job.id)).resolves.toMatchObject({ fitChanges: [], overflowLines: null })
+  })
 })

@@ -1859,7 +1859,7 @@
     },
     "/api/jobs/{job_id}/tailoring/latex": {
       "get": {
-        "description": "The tailored resume as LaTeX source, to edit or compile yourself.",
+        "description": "The tailored resume as LaTeX source, to edit or compile yourself.\n\nWith `fit` on, this is the same source the PDF is built from, including any spacing that was tightened.\nIf the server cannot build a PDF, the source as it is comes back.",
         "operationId": "download_latex_api_jobs__job_id__tailoring_latex_get",
         "parameters": [
           {
@@ -1885,6 +1885,18 @@
               ],
               "title": "Layout",
               "type": "string"
+            }
+          },
+          {
+            "description": "Tighten the spacing until the resume fits on one page. The words are never changed.",
+            "in": "query",
+            "name": "fit",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "Tighten the spacing until the resume fits on one page. The words are never changed.",
+              "title": "Fit",
+              "type": "boolean"
             }
           },
           {
@@ -1924,7 +1936,7 @@
     },
     "/api/jobs/{job_id}/tailoring/pdf": {
       "get": {
-        "description": "The tailored resume as a PDF. The page count is sent in the X-Page-Count header.",
+        "description": "The tailored resume as a PDF.\n\nThe page count is sent in the X-Page-Count header. If the resume is longer than one page and `fit` is on, the\nspacing is tightened step by step until it fits (X-Fit-Changes says what was tightened). If it still does not fit,\nthe tightest version comes back with X-Overflow-Lines, the number of lines on the extra pages.",
         "operationId": "download_pdf_api_jobs__job_id__tailoring_pdf_get",
         "parameters": [
           {
@@ -1950,6 +1962,18 @@
               ],
               "title": "Layout",
               "type": "string"
+            }
+          },
+          {
+            "description": "Tighten the spacing until the resume fits on one page. The words are never changed.",
+            "in": "query",
+            "name": "fit",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "Tighten the spacing until the resume fits on one page. The words are never changed.",
+              "title": "Fit",
+              "type": "boolean"
             }
           },
           {

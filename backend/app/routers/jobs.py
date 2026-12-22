@@ -12,6 +12,7 @@ from app.services import (
     job_file,
     job_store,
     latex_compile,
+    latex_fit,
     latex_render,
     layout_store,
     profile_skills,
@@ -196,19 +197,45 @@ def _file_name(profile: Profile, extension: str) -> str:
     return f"{name} resume.{extension}" if name else f"resume.{extension}"
 
 
+FitParam = Annotated[
+    bool,
+    Query(description="Tighten the spacing until the resume fits on one page. The words are never changed."),
+]
+
+
+def _fit_headers(fitted: latex_fit.Fitted) -> dict[str, str]:
+    """What the page needs to say about the fitting: how long it came out, what was tightened, how much is over."""
+    headers = {"X-Page-Count": str(fitted.pages)}
+    if fitted.changes:
+        headers["X-Fit-Changes"] = ",".join(fitted.changes)
+    if fitted.overflow_lines:
+        headers["X-Overflow-Lines"] = str(fitted.overflow_lines)
+    return headers
+
+
 @router.get(
     "/{job_id}/tailoring/latex",
     response_class=Response,
     responses={200: {"content": {"application/x-tex": {}}, "description": "The LaTeX source of the tailored resume."}},
 )
-def download_latex(job_id: str, session_id: SessionId, conn: Conn, layout: LayoutParam = "classic") -> Response:
-    """The tailored resume as LaTeX source, to edit or compile yourself."""
+def download_latex(
+    job_id: str, session_id: SessionId, conn: Conn, layout: LayoutParam = "classic", fit: FitParam = True
+) -> Response:
+    """The tailored resume as LaTeX source, to edit or compile yourself.
+
+    With `fit` on, this is the same source the PDF is built from, including any spacing that was tightened.
+    If the server cannot build a PDF, the source as it is comes back.
+    """
     profile, source = _resume_source(conn, session_id, job_id, layout)
-    return Response(
-        content=source,
-        media_type="application/x-tex",
-        headers={"Content-Disposition": f'attachment; filename="{_file_name(profile, "tex")}"'},
-    )
+    headers = {"Content-Disposition": f'attachment; filename="{_file_name(profile, "tex")}"'}
+    if fit:
+        try:
+            fitted = latex_fit.fit_to_one_page(source)
+            source = fitted.source
+            headers.update(_fit_headers(fitted))
+        except latex_compile.LatexError:
+            pass  # a source that does not build is still worth downloading, to see why
+    return Response(content=source, media_type="application/x-tex", headers=headers)
 
 
 @router.get(
@@ -216,18 +243,22 @@ def download_latex(job_id: str, session_id: SessionId, conn: Conn, layout: Layou
     response_class=Response,
     responses={200: {"content": {"application/pdf": {}}, "description": "The tailored resume as a PDF."}},
 )
-def download_pdf(job_id: str, session_id: SessionId, conn: Conn, layout: LayoutParam = "classic") -> Response:
-    """The tailored resume as a PDF. The page count is sent in the X-Page-Count header."""
+def download_pdf(
+    job_id: str, session_id: SessionId, conn: Conn, layout: LayoutParam = "classic", fit: FitParam = True
+) -> Response:
+    """The tailored resume as a PDF.
+
+    The page count is sent in the X-Page-Count header. If the resume is longer than one page and `fit` is on, the
+    spacing is tightened step by step until it fits (X-Fit-Changes says what was tightened). If it still does not fit,
+    the tightest version comes back with X-Overflow-Lines, the number of lines on the extra pages.
+    """
     profile, source = _resume_source(conn, session_id, job_id, layout)
     try:
-        built = latex_compile.compile_pdf(source)
+        fitted = latex_fit.fit_to_one_page(source) if fit else latex_fit.build(source)
     except latex_compile.LatexError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     return Response(
-        content=built.pdf,
+        content=fitted.pdf,
         media_type="application/pdf",
-        headers={
-            "Content-Disposition": f'attachment; filename="{_file_name(profile, "pdf")}"',
-            "X-Page-Count": str(built.pages),
-        },
+        headers={"Content-Disposition": f'attachment; filename="{_file_name(profile, "pdf")}"', **_fit_headers(fitted)},
     )

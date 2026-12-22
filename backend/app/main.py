@@ -33,7 +33,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
     # Headers the page reads from a PDF download (the browser hides other headers from scripts).
-    expose_headers=["X-Page-Count", "Content-Disposition"],
+    expose_headers=["X-Page-Count", "X-Fit-Changes", "X-Overflow-Lines", "Content-Disposition"],
 )
 
 app.add_exception_handler(GeminiError, gemini_error_handler)

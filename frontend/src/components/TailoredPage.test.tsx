@@ -78,13 +78,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function pdf(pages: number, filename = 'Jane Doe resume.pdf') {
+function pdf(pages: number, filename = 'Jane Doe resume.pdf', extra: Record<string, string> = {}) {
   return () =>
     new Response('%PDF-1.5', {
       headers: {
         'Content-Type': 'application/pdf',
         'X-Page-Count': String(pages),
         'Content-Disposition': `attachment; filename="${filename}"`,
+        ...extra,
       },
     })
 }
@@ -298,6 +299,85 @@ describe('Tailored resume page', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
 
       expect(await screen.findByText(/The PDF is 2 pages long/)).toBeInTheDocument()
+    })
+
+    describe('fitting on one page', () => {
+      const download = async () => userEvent.click(await screen.findByRole('button', { name: 'Download PDF' }))
+
+      it('is on by default, and says it never changes the words', async () => {
+        open()
+        renderApp('/jobs/job000000001/tailored')
+
+        expect(await screen.findByRole('checkbox', { name: 'Fit to one page' })).toBeChecked()
+        expect(screen.getByText(/It never changes your words/)).toBeInTheDocument()
+      })
+
+      it('asks for no extra option while it is on, and says nothing about tightening when nothing was tightened', async () => {
+        const { calls } = open({ 'GET /api/jobs/:id/tailoring/pdf': pdf(1) })
+        renderApp('/jobs/job000000001/tailored')
+
+        await download()
+
+        expect(await screen.findByText('The PDF fits on one page.')).toBeInTheDocument()
+        expect(screen.queryByText(/tightened/)).not.toBeInTheDocument()
+        expect(calls.some((call) => call.path === '/api/jobs/job000000001/tailoring/pdf')).toBe(true)
+      })
+
+      it('says what was tightened to make the PDF fit', async () => {
+        open({ 'GET /api/jobs/:id/tailoring/pdf': pdf(1, 'Jane Doe resume.pdf', { 'X-Fit-Changes': 'lists,lines,margins' }) })
+        renderApp('/jobs/job000000001/tailored')
+
+        await download()
+
+        expect(await screen.findByText('The PDF fits on one page.')).toBeInTheDocument()
+        expect(
+          screen.getByText('To fit it, Jobviously tightened list spacing, line spacing and margins (never below 0.4 in). Your words were not changed.'),
+        ).toBeInTheDocument()
+      })
+
+      it('says how many lines are over when tightening was not enough', async () => {
+        open({ 'GET /api/jobs/:id/tailoring/pdf': pdf(2, 'Jane Doe resume.pdf', { 'X-Fit-Changes': 'lists,lines,margins', 'X-Overflow-Lines': '3' }) })
+        renderApp('/jobs/job000000001/tailored')
+
+        await download()
+
+        expect(await screen.findByText('The PDF is 2 pages long.')).toBeInTheDocument()
+        expect(screen.getByText(/it does not fit\. About 3 lines are over\. Shorten something/)).toBeInTheDocument()
+      })
+
+      it('can be switched off, and then offers to turn it on when the PDF is too long', async () => {
+        const { calls } = open({ 'GET /api/jobs/:id/tailoring/pdf': pdf(2) })
+        renderApp('/jobs/job000000001/tailored')
+
+        await userEvent.click(await screen.findByRole('checkbox', { name: 'Fit to one page' }))
+        await download()
+
+        expect(await screen.findByText('Tick “Fit to one page” to tighten the spacing automatically.')).toBeInTheDocument()
+        expect(calls.some((call) => call.path === '/api/jobs/job000000001/tailoring/pdf?fit=false')).toBe(true)
+      })
+
+      it('sends the choice with the LaTeX download too', async () => {
+        const { calls } = open({
+          'GET /api/jobs/:id/tailoring/latex': () => new Response('\\documentclass{article}', { headers: { 'Content-Disposition': 'attachment; filename="Jane Doe resume.tex"' } }),
+        })
+        renderApp('/jobs/job000000001/tailored')
+
+        await userEvent.click(await screen.findByRole('checkbox', { name: 'Fit to one page' }))
+        await userEvent.click(screen.getByRole('button', { name: 'Download LaTeX' }))
+
+        await vi.waitFor(() => expect(calls.some((call) => call.path === '/api/jobs/job000000001/tailoring/latex?fit=false')).toBe(true))
+      })
+
+      it('forgets what it said about the last PDF when the choice changes', async () => {
+        open({ 'GET /api/jobs/:id/tailoring/pdf': pdf(2) })
+        renderApp('/jobs/job000000001/tailored')
+
+        await download()
+        expect(await screen.findByText('The PDF is 2 pages long.')).toBeInTheDocument()
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Fit to one page' }))
+
+        expect(screen.queryByText('The PDF is 2 pages long.')).not.toBeInTheDocument()
+      })
     })
 
     it('downloads the LaTeX source', async () => {
