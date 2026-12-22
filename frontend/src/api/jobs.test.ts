@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from './client.ts'
-import { createJob, deleteJob, getJob, listJobs, updateJob } from './jobs.ts'
+import { createJob, deleteJob, extractJobText, getJob, listJobs, updateJob } from './jobs.ts'
 import type { Job } from './types.ts'
 
 const job: Job = {
@@ -74,5 +74,20 @@ describe('jobs API', () => {
 
     expect(failure).toBeInstanceOf(ApiError)
     expect(failure).toMatchObject({ status: 409, message: 'You can save up to 50 jobs. Delete one to add another.' })
+  })
+
+  it('sends an uploaded file as form data and gets its text back', async () => {
+    const fetchMock = stub(json({ text: 'Backend Engineer. We use Python.' }))
+    const file = new File(['Backend Engineer. We use Python.'], 'job.txt', { type: 'text/plain' })
+
+    await expect(extractJobText(file)).resolves.toEqual({ text: 'Backend Engineer. We use Python.' })
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/jobs/extract-text')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBeInstanceOf(FormData)
+    expect((init.body as FormData).get('file')).toBeInstanceOf(File)
+    // The browser sets the multipart header itself, with the boundary.
+    expect(new Headers(init.headers).get('Content-Type')).toBeNull()
   })
 })

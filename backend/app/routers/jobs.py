@@ -1,9 +1,9 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Response, UploadFile, status
 
 from app.deps import Conn, SessionId
 from app.schemas.analysis import JobAnalysis
-from app.schemas.jobs import MAX_JOBS_PER_SESSION, Job, JobInput, JobSummary
-from app.services import job_store, profile_store
+from app.schemas.jobs import MAX_JOBS_PER_SESSION, Job, JobFileText, JobInput, JobSummary
+from app.services import job_file, job_store, profile_store
 from app.services.matching import analyze_job
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -28,6 +28,21 @@ def create_job(data: JobInput, session_id: SessionId, conn: Conn) -> Job:
             detail=f"You can save up to {MAX_JOBS_PER_SESSION} jobs. "
             "Delete one to add another.",
         )
+
+
+@router.post("/extract-text", response_model=JobFileText)
+def extract_job_text(file: UploadFile) -> JobFileText:
+    """Read an uploaded PDF or text file and return its text, to review and save as a job.
+
+    Nothing is stored here: save the job afterwards with POST /api/jobs.
+    """
+    # Read one byte past the biggest allowed file, so an oversized upload is noticed
+    # without loading all of it into memory.
+    data = file.file.read(job_file.MAX_FILE_BYTES + 1)
+    try:
+        return JobFileText(text=job_file.extract_job_text(file.filename or "", data))
+    except job_file.JobFileError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
 @router.get("/{job_id}", response_model=Job)

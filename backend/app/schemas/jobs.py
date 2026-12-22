@@ -33,3 +33,9 @@ class JobSummary(BaseModel):
 
 class Job(JobSummary):
     text: str
+
+
+class JobFileText(BaseModel):
+    """The text read from an uploaded job description file. Nothing is saved."""
+
+    text: str

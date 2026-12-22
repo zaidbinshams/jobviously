@@ -112,6 +112,11 @@ export type JobInput = {
   text: string
 }
 
+/** The text read from an uploaded job description file. */
+export type JobFileText = {
+  text: string
+}
+
 /** One skill a job asks for, and whether the saved profile shows it. */
 export type KeywordMatch = {
   name: string
@@ -168,6 +173,9 @@ export const SCHEMA_FIELDS = {
     company: true,
     text: true,
   } satisfies Record<keyof JobInput, true>,
+  JobFileText: {
+    text: true,
+  } satisfies Record<keyof JobFileText, true>,
   KeywordMatch: {
     name: true,
     importance: true,

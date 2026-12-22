@@ -28,6 +28,21 @@
         "title": "Achievement",
         "type": "object"
       },
+      "Body_extract_job_text_api_jobs_extract_text_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_extract_job_text_api_jobs_extract_text_post",
+        "type": "object"
+      },
       "Body_extract_pdf_text_api_profile_import_text_post": {
         "properties": {
           "file": {
@@ -357,6 +372,20 @@
           "total_count"
         ],
         "title": "JobAnalysis",
+        "type": "object"
+      },
+      "JobFileText": {
+        "description": "The text read from an uploaded job description file. Nothing is saved.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "JobFileText",
         "type": "object"
       },
       "JobInput": {
@@ -905,6 +934,48 @@
           }
         },
         "summary": "Create Job",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/extract-text": {
+      "post": {
+        "description": "Read an uploaded PDF or text file and return its text, to review and save as a job.\n\nNothing is stored here: save the job afterwards with POST /api/jobs.",
+        "operationId": "extract_job_text_api_jobs_extract_text_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_extract_job_text_api_jobs_extract_text_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobFileText"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extract Job Text",
         "tags": [
           "jobs"
         ]

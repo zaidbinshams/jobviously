@@ -10,6 +10,7 @@ import {
 import ConfirmDialog from './ConfirmDialog.tsx'
 import { TextField } from './fields.tsx'
 import Icon from './Icon.tsx'
+import JobFilePicker from './JobFilePicker.tsx'
 
 type Props = {
   heading: string
@@ -36,6 +37,9 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
   // Problems are shown only after the first attempt to save, so a fresh form is not covered in red.
   const [showProblems, setShowProblems] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
+  // Text read from an uploaded file that is waiting for the user to agree to replace what they typed.
+  const [offered, setOffered] = useState<{ text: string; fileName: string } | null>(null)
+  const [fileNote, setFileNote] = useState<string>()
 
   // Set once the user has chosen to throw their changes away, so leaving does not ask a second time.
   const leaving = useRef(false)
@@ -72,6 +76,18 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
     else onCancel()
   }
 
+  const applyFileText = (fileText: string, fileName: string) => {
+    setText(fileText)
+    setFileNote(`Read ${fileName}. Check the text below before you save.`)
+    setOffered(null)
+  }
+
+  // Text already in the box is never replaced without asking.
+  const receiveFileText = (fileText: string, fileName: string) => {
+    if (text.trim() === '') applyFileText(fileText, fileName)
+    else setOffered({ text: fileText, fileName })
+  }
+
   const shown = showProblems ? problems : {}
 
   return (
@@ -84,6 +100,12 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
           <TextField label="Job title" value={title} onChange={setTitle} error={shown.title} />
           <TextField label="Company" value={company} onChange={setCompany} error={shown.company} />
         </div>
+        <JobFilePicker onText={receiveFileText} />
+        {fileNote && (
+          <p className="field-hint file-note" role="status">
+            {fileNote}
+          </p>
+        )}
         <TextField
           label="Job description"
           multiline
@@ -115,6 +137,17 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
           </button>
         </div>
       </div>
+
+      {offered && (
+        <ConfirmDialog
+          title="Replace the description?"
+          message={`The text from ${offered.fileName} will replace what is in the description box now.`}
+          keepLabel="Keep my text"
+          confirmLabel="Use the file's text"
+          onKeep={() => setOffered(null)}
+          onConfirm={() => applyFileText(offered.text, offered.fileName)}
+        />
+      )}
 
       {asking && (
         <ConfirmDialog
