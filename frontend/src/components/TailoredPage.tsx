@@ -118,6 +118,32 @@ function LeftOut({ resume }: { resume: TailoredResume }) {
   )
 }
 
+function Rejected({ resume }: { resume: TailoredResume }) {
+  if (resume.rejected.length === 0) return null
+  return (
+    <section className="tailored-section" aria-label="Rejected rewordings">
+      <h2 className="section-title">Rewordings Jobviously refused</h2>
+      <p className="fine-print">
+        The AI tried to add something that your profile does not say, so your original wording is used instead.
+      </p>
+      <ul className="tailored-list">
+        {resume.rejected.map((item) => (
+          <li className="tailored-entry" key={`${item.entry}:${item.original}`}>
+            <p className="tailored-meta">{item.entry}</p>
+            <p>Kept: {item.original}</p>
+            <p className="tailored-note">The AI proposed: {item.proposed}</p>
+            <ul className="tailored-reasons">
+              {item.problems.map((problem) => (
+                <li key={problem}>It {problem}.</li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function Result({ resume }: { resume: TailoredResume }) {
   const changed = [
     ...resume.experience,
@@ -134,7 +160,7 @@ function Result({ resume }: { resume: TailoredResume }) {
           <p>
             {changed === 0
               ? 'No bullet was reworded. Everything below is copied from your profile.'
-              : `${changed} ${changed === 1 ? 'bullet was' : 'bullets were'} reworded by AI. Jobviously does not check rewording automatically yet, so compare each one with your profile line before you use it.`}
+              : `${changed} ${changed === 1 ? 'bullet was' : 'bullets were'} reworded by AI. Jobviously checked that each one adds no new number, name or skill, but it cannot judge meaning, so read each one next to your original.`}
           </p>
         </div>
       </div>
@@ -150,7 +176,8 @@ function Result({ resume }: { resume: TailoredResume }) {
           </div>
         </div>
       )}
-      {resume.overview && <p className="tailored-overview">{resume.overview}</p>}
+      <Rejected resume={resume} />
+      {resume.overview && <p className="tailored-overview">AI’s note, not part of the resume: {resume.overview}</p>}
       <Entries title="Experience" entries={resume.experience} />
       <Entries title="Projects" entries={resume.projects} />
       <Entries title="Leadership" entries={resume.leadership} />

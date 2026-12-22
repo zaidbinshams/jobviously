@@ -87,6 +87,16 @@ class DroppedItem(BaseModel):
     label: str
 
 
+class RejectedRewording(BaseModel):
+    """A rewording the AI proposed that Jobviously refused, because it added something new. The original was kept."""
+
+    # The role or project the bullet belongs to.
+    entry: str
+    original: str
+    proposed: str
+    problems: list[str]
+
+
 class TailoredResume(BaseModel):
     overview: str
     experience: list[TailoredEntry]
@@ -99,6 +109,8 @@ class TailoredResume(BaseModel):
     achievements: list[str]
     certifications: list[str]
     dropped: list[DroppedItem]
+    # Rewordings that were refused. The bullet shows its original wording instead.
+    rejected: list[RejectedRewording] = Field(default_factory=list)
     # Things in Gemini's answer that our code could not use (for example an id that is not in the profile).
     warnings: list[str]
 

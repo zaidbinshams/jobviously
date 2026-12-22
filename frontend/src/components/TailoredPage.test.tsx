@@ -55,6 +55,7 @@ const resume: TailoredResume = {
     { section: 'Skills', label: 'Java (Languages)' },
     { section: 'Projects', label: 'Chess Bot' },
   ],
+  rejected: [],
   warnings: [],
 }
 
@@ -80,7 +81,8 @@ describe('Tailored resume page', () => {
     renderApp('/jobs/job000000001/tailored')
 
     expect(await screen.findByRole('heading', { name: 'Resume for Backend Engineer' })).toBeInTheDocument()
-    expect(screen.getByText('Put the API work first.')).toBeInTheDocument()
+    expect(screen.getByText(/Put the API work first\./)).toBeInTheDocument()
+    expect(screen.getByText(/not part of the resume/)).toBeInTheDocument()
     const experience = screen.getByRole('region', { name: 'Experience' })
     expect(within(experience).getByText('Software Engineer, Analytical Engines Ltd')).toBeInTheDocument()
     expect(within(experience).getByText('May 2024 – Jul 2024 · Remote')).toBeInTheDocument()
@@ -102,12 +104,46 @@ describe('Tailored resume page', () => {
     expect(screen.getAllByText(/Reworded\./)).toHaveLength(1)
   })
 
-  it('warns that rewording is not checked automatically yet, and counts it', async () => {
+  it('counts the reworded bullets and says what was checked and what was not', async () => {
     open()
     renderApp('/jobs/job000000001/tailored')
 
     expect(await screen.findByText(/1 bullet was reworded by AI/)).toBeInTheDocument()
-    expect(screen.getByText(/does not check rewording automatically yet/)).toBeInTheDocument()
+    expect(screen.getByText(/adds no new number, name or skill/)).toBeInTheDocument()
+    expect(screen.getByText(/cannot judge meaning/)).toBeInTheDocument()
+  })
+
+  it('shows a refused rewording with the original that was kept and why it was refused', async () => {
+    const refused = {
+      ...saved,
+      resume: {
+        ...resume,
+        rejected: [
+          {
+            entry: 'Software Engineer, Analytical Engines Ltd',
+            original: 'Built the first compiler.',
+            proposed: 'Built the first compiler used by 40 teams on AWS.',
+            problems: ['adds “40” (a number the original does not have)', 'names “AWS”, which the original and its role or project do not mention'],
+          },
+        ],
+      },
+    }
+    open({ 'GET /api/jobs/:id/tailoring': () => jsonResponse(refused) })
+    renderApp('/jobs/job000000001/tailored')
+
+    const section = await screen.findByRole('region', { name: 'Rejected rewordings' })
+    expect(within(section).getByText('Kept: Built the first compiler.')).toBeInTheDocument()
+    expect(within(section).getByText('The AI proposed: Built the first compiler used by 40 teams on AWS.')).toBeInTheDocument()
+    expect(within(section).getByText(/It adds “40”/)).toBeInTheDocument()
+    expect(within(section).getByText(/It names “AWS”/)).toBeInTheDocument()
+  })
+
+  it('shows no refused-rewordings section when nothing was refused', async () => {
+    open()
+    renderApp('/jobs/job000000001/tailored')
+
+    await screen.findByRole('region', { name: 'Experience' })
+    expect(screen.queryByRole('region', { name: 'Rejected rewordings' })).not.toBeInTheDocument()
   })
 
   it('says so when nothing was reworded', async () => {

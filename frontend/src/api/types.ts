@@ -188,6 +188,16 @@ export type DroppedItem = {
   label: string
 }
 
+/** A rewording the AI proposed that Jobviously refused because it added something new. The original was kept. */
+export type RejectedRewording = {
+  /** The role or project the bullet belongs to. */
+  entry: string
+  original: string
+  proposed: string
+  /** What the proposed wording added, as short phrases such as "adds “40” (a number the original does not have)". */
+  problems: string[]
+}
+
 export type TailoredResume = {
   overview: string
   experience: TailoredEntry[]
@@ -200,6 +210,8 @@ export type TailoredResume = {
   achievements: string[]
   certifications: string[]
   dropped: DroppedItem[]
+  /** Rewordings that were refused. The bullet shows its original wording instead. */
+  rejected: RejectedRewording[]
   /** Things in the AI's answer that could not be used, for example an item that is not in the profile. */
   warnings: string[]
 }
@@ -291,6 +303,12 @@ export const SCHEMA_FIELDS = {
     section: true,
     label: true,
   } satisfies Record<keyof DroppedItem, true>,
+  RejectedRewording: {
+    entry: true,
+    original: true,
+    proposed: true,
+    problems: true,
+  } satisfies Record<keyof RejectedRewording, true>,
   TailoredResume: {
     overview: true,
     experience: true,
@@ -302,6 +320,7 @@ export const SCHEMA_FIELDS = {
     achievements: true,
     certifications: true,
     dropped: true,
+    rejected: true,
     warnings: true,
   } satisfies Record<keyof TailoredResume, true>,
   Tailoring: {

@@ -747,6 +747,38 @@
         "title": "Project",
         "type": "object"
       },
+      "RejectedRewording": {
+        "description": "A rewording the AI proposed that Jobviously refused, because it added something new. The original was kept.",
+        "properties": {
+          "entry": {
+            "title": "Entry",
+            "type": "string"
+          },
+          "original": {
+            "title": "Original",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "proposed": {
+            "title": "Proposed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entry",
+          "original",
+          "proposed",
+          "problems"
+        ],
+        "title": "RejectedRewording",
+        "type": "object"
+      },
       "Skill": {
         "additionalProperties": false,
         "properties": {
@@ -995,6 +1027,13 @@
               "$ref": "#/components/schemas/TailoredEntry"
             },
             "title": "Projects",
+            "type": "array"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedRewording"
+            },
+            "title": "Rejected",
             "type": "array"
           },
           "skill_groups": {

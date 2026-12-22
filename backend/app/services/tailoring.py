@@ -9,8 +9,8 @@ The LLM proposes, our code builds:
      skill and name is copied from the profile by plain code. Ids that are not
      in the profile are skipped and listed as warnings.
   3. Anything in the profile the plan leaves out is listed under "dropped".
-
-Not done here yet: checking that reworded bullets add nothing new. That strict check comes next.
+  4. A reworded bullet is checked by `check_rewording`. If it adds a number, a name, a skill or a claim
+     that the original does not have, the original wording is kept and the refused rewording is reported.
 """
 
 import json
@@ -21,6 +21,7 @@ from app.schemas.profile import Experience, Profile, Project
 from app.schemas.tailoring import (
     DroppedItem,
     PlanEntry,
+    RejectedRewording,
     TailoredBullet,
     TailoredEntry,
     TailoredResume,
@@ -28,6 +29,7 @@ from app.schemas.tailoring import (
     TailoringPlan,
 )
 from app.services.gemini import GeminiError, generate_structured
+from app.services.rewording import check_rewording
 
 SYSTEM_INSTRUCTION = """\
 You tailor a candidate's resume to one job. You choose and order what is already
@@ -38,11 +40,13 @@ Rules:
   certifications only by the ids given in <profile>. Never make up an id.
 - Never invent anything. Do not add a tool, technology, employer, date, number,
   result, responsibility or claim that is not already in the profile.
-- You may reword a bullet only to put the most relevant part first, to use the
-  job's own word for something the bullet already says (for example "CI/CD" for
-  a bullet that already describes a pipeline), or to make it shorter. Keep the
-  facts exactly as they are. If a bullet does not need to change, return its text
-  exactly as written and an empty reason.
+- You may reword a bullet only to put the most relevant part first, to swap a
+  verb for a stronger one, or to make it shorter. Use only words and names that
+  are already in that bullet or in the same entry. Do not add any number, name,
+  tool or technology, even one the job asks for. Keep the facts exactly as they
+  are. If a bullet does not need to change, return its text exactly as written
+  and an empty reason. Reworded bullets are checked by software, and a bullet
+  that adds anything is replaced by the original.
 - Every reworded bullet needs a short reason.
 - Put the roles that matter for this job in `experience`, most relevant first
   (newest first when equally relevant). Put roles that are not relevant to the
@@ -97,6 +101,15 @@ def _entry_parts(item: Experience | Project) -> tuple[str, str]:
     return _role_heading(item), _role_meta(item)
 
 
+def _context(item: Experience | Project) -> str:
+    """Everything the profile says about one role or project: a name used there may be used in its bullets."""
+    if isinstance(item, Project):
+        parts = [item.name, *item.tech]
+    else:
+        parts = [item.company, item.role, item.location]
+    return "\n".join([*parts, *(bullet.text for bullet in item.bullets)])
+
+
 class _Builder:
     def __init__(self, profile: Profile) -> None:
         self.profile = profile
@@ -107,6 +120,7 @@ class _Builder:
         self.projects = {item.id: item for item in profile.projects}
         self.used: set[str] = set()  # entry ids already placed, so nothing appears twice
         self.kept_bullets: set[str] = set()
+        self.rejected: list[RejectedRewording] = []
 
     def skipped(self, what: str, ref: str) -> None:
         self.warnings.append(f"Gemini named {what} “{ref}” that is not in your profile. It was skipped.")
@@ -136,6 +150,14 @@ class _Builder:
                     continue
                 self.kept_bullets.add(plan_bullet.id)
                 text = " ".join(plan_bullet.text.split()) or original
+                if text != original:
+                    problems = check_rewording(original, text, _context(item))
+                    if problems:
+                        heading = _entry_parts(item)[0]
+                        self.rejected.append(
+                            RejectedRewording(entry=heading, original=original, proposed=text, problems=problems)
+                        )
+                        text = original  # the original wording stays
                 changed = text != original
                 bullets.append(
                     TailoredBullet(
@@ -200,6 +222,7 @@ def build_resume(plan: TailoringPlan, profile: Profile, job_skills: list[str] | 
         achievements=achievements,
         certifications=certifications,
         dropped=_dropped(profile, b, kept_skills, achievements, certifications),
+        rejected=b.rejected,
         warnings=b.warnings,
     )
 
