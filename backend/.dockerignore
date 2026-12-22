@@ -1,0 +1,12 @@
+# Keep the build context small and keep secrets and local data out of the image.
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+*.db
+*.sqlite3
+.env
+.env.*
+tests/

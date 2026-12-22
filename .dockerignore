@@ -1,0 +1,11 @@
+# The frontend image is built from the repository root. Leave out everything it does not need.
+.git/
+.env
+.env.*
+!.env.example
+**/node_modules/
+**/dist/
+**/.venv/
+**/__pycache__/
+backend/
+README.md

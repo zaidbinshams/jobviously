@@ -1,0 +1,41 @@
+# Run the whole app:  cp .env.example .env   (then put your Gemini key in .env)
+#                     docker compose up --build
+# Then open http://localhost:8080
+
+services:
+  backend:
+    build: ./backend
+    # The Gemini key comes from your .env file at run time. It is never copied into an image.
+    env_file: .env
+    environment:
+      # Overrides the values in .env that are meant for running without Docker.
+      DATABASE_URL: sqlite:////data/app.db
+      ALLOWED_ORIGINS: http://localhost:8080
+    volumes:
+      - jobviously-data:/data
+    restart: unless-stopped
+    # The backend runs other people's LaTeX, so give it as little power as possible.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    # No "ports": only the frontend container can reach the backend.
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  jobviously-data:
