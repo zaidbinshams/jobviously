@@ -60,6 +60,14 @@ export function useProfileWorkspace() {
     setLoadAttempt((count) => count + 1)
   }
 
+  /** Fetch the saved profile again, because a change was made to it outside the Profile screen. */
+  const reloadSaved = () => {
+    getProfile()
+      .then(setSaved)
+      // If it cannot be fetched, show the usual "couldn't load" screen rather than keep an out-of-date profile.
+      .catch((error: unknown) => setLoad({ status: 'failed', message: describeError(error) }))
+  }
+
   const startImport = (file: File) => {
     const problem = validateResumeFile(file)
     if (problem) {
@@ -132,6 +140,7 @@ export function useProfileWorkspace() {
   return {
     load,
     retryLoad,
+    reloadSaved,
     saved,
     importState,
     saveState,

@@ -20,8 +20,8 @@ const analysis: JobAnalysis = {
   job_id: stored.id,
   score: 67,
   keywords: [
-    { name: 'Python', importance: 'required', mentions: 1, in_profile: true, evidence: ['Skills: Languages'] },
-    { name: 'SQL', importance: 'required', mentions: 1, in_profile: false, evidence: [] },
+    { name: 'Python', importance: 'required', mentions: 1, in_profile: true, evidence: ['Skills: Languages'], choice: null },
+    { name: 'SQL', importance: 'required', mentions: 1, in_profile: false, evidence: [], choice: null },
   ],
   matched_count: 1,
   total_count: 2,

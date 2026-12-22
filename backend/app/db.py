@@ -25,6 +25,15 @@ CREATE TABLE IF NOT EXISTS jobs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_jobs_session ON jobs (session_id, created_at);
+
+-- What the user decided about a skill a job asks for and the profile lacks, for that job only.
+-- (Adding a skill to the profile for good is not stored here: it changes the profile itself.)
+CREATE TABLE IF NOT EXISTS job_skill_choices (
+    job_id TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
+    skill  TEXT NOT NULL,
+    choice TEXT NOT NULL CHECK (choice IN ('this_job', 'ignored')),
+    PRIMARY KEY (job_id, skill)
+);
 """
 
 

@@ -122,6 +122,9 @@ export type JobFileText = {
   read_by: JobFileSource
 }
 
+/** What the user decided about a skill the profile lacks: use it on this job's resume only, or leave it out. */
+export type SkillChoice = 'this_job' | 'ignored'
+
 /** One skill a job asks for, and whether the saved profile shows it. */
 export type KeywordMatch = {
   name: string
@@ -129,6 +132,19 @@ export type KeywordMatch = {
   mentions: number
   in_profile: boolean
   evidence: string[]
+  /** The user's decision for this job, for a skill the profile lacks. null until they decide. */
+  choice: SkillChoice | null
+}
+
+/** Decide what to do with a missing skill for one job. A choice of null undoes an earlier decision. */
+export type SkillChoiceInput = {
+  skill: string
+  choice: SkillChoice | null
+}
+
+/** A skill, by the name Jobviously shows for it. */
+export type SkillInput = {
+  skill: string
 }
 
 export type JobAnalysis = {
@@ -188,6 +204,7 @@ export const SCHEMA_FIELDS = {
     mentions: true,
     in_profile: true,
     evidence: true,
+    choice: true,
   } satisfies Record<keyof KeywordMatch, true>,
   JobAnalysis: {
     job_id: true,
@@ -195,7 +212,14 @@ export const SCHEMA_FIELDS = {
     keywords: true,
     matched_count: true,
     total_count: true,
-  } satisfies Record<keyof JobAnalysis, true>,  
+  } satisfies Record<keyof JobAnalysis, true>,
+  SkillChoiceInput: {
+    skill: true,
+    choice: true,
+  } satisfies Record<keyof SkillChoiceInput, true>,
+  SkillInput: {
+    skill: true,
+  } satisfies Record<keyof SkillInput, true>,  
   Contact: {
     name: true,
     email: true,

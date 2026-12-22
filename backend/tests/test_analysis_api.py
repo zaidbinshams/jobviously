@@ -45,6 +45,7 @@ def test_analysis_compares_the_saved_profile_with_the_job(client):
         "mentions": 1,
         "in_profile": True,
         "evidence": ["Skills: Languages"],
+        "choice": None,
     }
     assert by_name["Kubernetes"]["in_profile"] is False
     assert by_name["Terraform"]["importance"] == "preferred"

@@ -467,6 +467,21 @@
       "KeywordMatch": {
         "description": "One skill the job description asks for, and whether the profile shows it.",
         "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "this_job",
+                  "ignored"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
           "evidence": {
             "items": {
               "type": "string"
@@ -740,6 +755,38 @@
         "title": "Skill",
         "type": "object"
       },
+      "SkillChoiceInput": {
+        "description": "Decide what to do with a missing skill for one job. A choice of null undoes an earlier decision.",
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "enum": [
+                  "this_job",
+                  "ignored"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choice"
+          },
+          "skill": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "choice"
+        ],
+        "title": "SkillChoiceInput",
+        "type": "object"
+      },
       "SkillGroup": {
         "additionalProperties": false,
         "properties": {
@@ -772,6 +819,22 @@
           "category"
         ],
         "title": "SkillGroup",
+        "type": "object"
+      },
+      "SkillInput": {
+        "description": "A skill, by the name Jobviously shows for it.",
+        "properties": {
+          "skill": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill"
+        ],
+        "title": "SkillInput",
         "type": "object"
       },
       "ValidationError": {
@@ -1149,6 +1212,69 @@
         ]
       }
     },
+    "/api/jobs/{job_id}/add-skill-to-profile": {
+      "post": {
+        "description": "Add a missing skill to the profile for good, tagged as added by the user.",
+        "operationId": "add_skill_to_profile_api_jobs__job_id__add_skill_to_profile_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAnalysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Skill To Profile",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/jobs/{job_id}/analysis": {
       "get": {
         "description": "Compare the saved profile with this job: match score, and which skills are found or missing.",
@@ -1197,6 +1323,69 @@
           }
         },
         "summary": "Analyze",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/{job_id}/skill-choice": {
+      "put": {
+        "description": "Add a missing skill for this job only (\"this_job\"), ignore it (\"ignored\"), or undo (null).",
+        "operationId": "choose_for_skill_api_jobs__job_id__skill_choice_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillChoiceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobAnalysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Choose For Skill",
         "tags": [
           "jobs"
         ]

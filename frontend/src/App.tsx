@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import type { AppContext } from './appContext.ts'
 import DraftReview from './components/DraftReview.tsx'
 import ImportPanel from './components/ImportPanel.tsx'
 import ProfileEditor from './components/ProfileEditor.tsx'
@@ -135,7 +136,14 @@ export default function App() {
         <div hidden={!onProfile}>
           <Screen workspace={workspace} />
         </div>
-        <Outlet />
+        <Outlet
+          context={
+            {
+              profileEditing: workspace.editState.status !== 'idle' || workspace.importState.status === 'draft',
+              reloadProfile: workspace.reloadSaved,
+            } satisfies AppContext
+          }
+        />
       </main>
     </>
   )

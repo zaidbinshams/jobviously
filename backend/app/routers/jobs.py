@@ -1,9 +1,10 @@
 from fastapi import APIRouter, HTTPException, Response, UploadFile, status
 
 from app.deps import Conn, SessionId
-from app.schemas.analysis import JobAnalysis
+from app.schemas.analysis import JobAnalysis, KeywordMatch, SkillChoiceInput, SkillInput
 from app.schemas.jobs import MAX_JOBS_PER_SESSION, Job, JobFileText, JobInput, JobSummary
-from app.services import job_file, job_store, profile_store
+from app.schemas.profile import Profile
+from app.services import job_file, job_store, profile_skills, profile_store, skill_choices
 from app.services.matching import analyze_job
 
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
@@ -73,9 +74,7 @@ def delete_job(job_id: str, session_id: SessionId, conn: Conn) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/{job_id}/analysis", response_model=JobAnalysis)
-def analyze(job_id: str, session_id: SessionId, conn: Conn) -> JobAnalysis:
-    """Compare the saved profile with this job: match score, and which skills are found or missing."""
+def _job_and_profile(conn: Conn, session_id: str, job_id: str) -> tuple[Job, Profile]:
     job = job_store.get_job(conn, session_id, job_id)
     if job is None:
         raise NOT_FOUND
@@ -85,4 +84,44 @@ def analyze(job_id: str, session_id: SessionId, conn: Conn) -> JobAnalysis:
             status_code=409,
             detail="Import and save your profile first, then analyze a job.",
         )
-    return analyze_job(profile, job)
+    return job, profile
+
+
+def _analysis(conn: Conn, job: Job, profile: Profile) -> JobAnalysis:
+    return analyze_job(profile, job, skill_choices.get_choices(conn, job.id))
+
+
+def _keyword_of_job(conn: Conn, job: Job, profile: Profile, skill: str) -> KeywordMatch:
+    """The analysis row for a skill. Only skills this job description really asks for can be decided on."""
+    for keyword in _analysis(conn, job, profile).keywords:
+        if keyword.name == skill:
+            return keyword
+    raise HTTPException(status_code=422, detail="That skill is not in this job description.")
+
+
+@router.get("/{job_id}/analysis", response_model=JobAnalysis)
+def analyze(job_id: str, session_id: SessionId, conn: Conn) -> JobAnalysis:
+    """Compare the saved profile with this job: match score, and which skills are found or missing."""
+    job, profile = _job_and_profile(conn, session_id, job_id)
+    return _analysis(conn, job, profile)
+
+
+@router.put("/{job_id}/skill-choice", response_model=JobAnalysis)
+def choose_for_skill(job_id: str, data: SkillChoiceInput, session_id: SessionId, conn: Conn) -> JobAnalysis:
+    """Add a missing skill for this job only ("this_job"), ignore it ("ignored"), or undo (null)."""
+    job, profile = _job_and_profile(conn, session_id, job_id)
+    if _keyword_of_job(conn, job, profile, data.skill).in_profile:
+        raise HTTPException(status_code=422, detail="Your profile already shows that skill.")
+    skill_choices.set_choice(conn, job.id, data.skill, data.choice)
+    return _analysis(conn, job, profile)
+
+
+@router.post("/{job_id}/add-skill-to-profile", response_model=JobAnalysis)
+def add_skill_to_profile(job_id: str, data: SkillInput, session_id: SessionId, conn: Conn) -> JobAnalysis:
+    """Add a missing skill to the profile for good, tagged as added by the user."""
+    job, profile = _job_and_profile(conn, session_id, job_id)
+    if not _keyword_of_job(conn, job, profile, data.skill).in_profile:
+        profile = profile_store.save_profile(conn, session_id, profile_skills.add_skill(profile, data.skill))
+        # The skill is in the profile now, so a decision made for this job alone is no longer needed.
+        skill_choices.set_choice(conn, job.id, data.skill, None)
+    return _analysis(conn, job, profile)

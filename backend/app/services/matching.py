@@ -1,6 +1,6 @@
 """Comparing a saved profile with a job description's skills. Plain code, no AI."""
 
-from app.schemas.analysis import JobAnalysis, KeywordMatch
+from app.schemas.analysis import JobAnalysis, KeywordMatch, SkillChoice
 from app.schemas.jobs import Job
 from app.schemas.profile import Experience, Profile
 from app.services.keywords import extract_job_keywords, find_skills, lookup_skill
@@ -63,26 +63,40 @@ def profile_skill_evidence(profile: Profile) -> dict[str, list[str]]:
     return {skill: places[:MAX_EVIDENCE] for skill, places in evidence.items()}
 
 
-def analyze_job(profile: Profile, job: Job) -> JobAnalysis:
-    """How well the profile covers the skills the job description asks for."""
+def _covered(keyword: KeywordMatch) -> bool:
+    """The resume for this job may use the skill: the profile shows it, or the user added it for this job."""
+    return keyword.in_profile or keyword.choice == "this_job"
+
+
+def analyze_job(profile: Profile, job: Job, choices: dict[str, SkillChoice] | None = None) -> JobAnalysis:
+    """How well the profile covers the skills the job description asks for.
+
+    `choices` are the user's decisions for this job. A skill added "for this job only" counts as covered;
+    an ignored skill stays uncovered (ignoring a gap does not make the match better).
+    """
+    choices = choices or {}
     evidence = profile_skill_evidence(profile)
-    keywords = [
-        KeywordMatch(
-            name=keyword.name,
-            importance=keyword.importance,
-            mentions=keyword.mentions,
-            in_profile=keyword.name in evidence,
-            evidence=evidence.get(keyword.name, []),
+    keywords = []
+    for keyword in extract_job_keywords(job.text):
+        in_profile = keyword.name in evidence
+        keywords.append(
+            KeywordMatch(
+                name=keyword.name,
+                importance=keyword.importance,
+                mentions=keyword.mentions,
+                in_profile=in_profile,
+                evidence=evidence.get(keyword.name, []),
+                # A decision only means something for a skill the profile lacks.
+                choice=None if in_profile else choices.get(keyword.name),
+            )
         )
-        for keyword in extract_job_keywords(job.text)
-    ]
 
     total = sum(WEIGHTS[k.importance] for k in keywords)
-    matched = sum(WEIGHTS[k.importance] for k in keywords if k.in_profile)
+    matched = sum(WEIGHTS[k.importance] for k in keywords if _covered(k))
     return JobAnalysis(
         job_id=job.id,
         score=round(100 * matched / total) if total else None,
         keywords=keywords,
-        matched_count=sum(1 for k in keywords if k.in_profile),
+        matched_count=sum(1 for k in keywords if _covered(k)),
         total_count=len(keywords),
     )
