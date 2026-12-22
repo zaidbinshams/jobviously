@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useBlocker } from 'react-router'
-import type { JobInput } from '../api/types.ts'
+import type { JobFileSource, JobInput } from '../api/types.ts'
 import {
   JOB_COMPANY_MAX,
   JOB_TITLE_MAX,
@@ -38,8 +38,8 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
   const [showProblems, setShowProblems] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   // Text read from an uploaded file that is waiting for the user to agree to replace what they typed.
-  const [offered, setOffered] = useState<{ text: string; fileName: string } | null>(null)
-  const [fileNote, setFileNote] = useState<string>()
+  const [offered, setOffered] = useState<{ text: string; fileName: string; readBy: JobFileSource } | null>(null)
+  const [fileNote, setFileNote] = useState<{ fileName: string; readBy: JobFileSource }>()
 
   // Set once the user has chosen to throw their changes away, so leaving does not ask a second time.
   const leaving = useRef(false)
@@ -76,16 +76,16 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
     else onCancel()
   }
 
-  const applyFileText = (fileText: string, fileName: string) => {
+  const applyFileText = (fileText: string, fileName: string, readBy: JobFileSource) => {
     setText(fileText)
-    setFileNote(`Read ${fileName}. Check the text below before you save.`)
+    setFileNote({ fileName, readBy })
     setOffered(null)
   }
 
   // Text already in the box is never replaced without asking.
-  const receiveFileText = (fileText: string, fileName: string) => {
-    if (text.trim() === '') applyFileText(fileText, fileName)
-    else setOffered({ text: fileText, fileName })
+  const receiveFileText = (fileText: string, fileName: string, readBy: JobFileSource) => {
+    if (text.trim() === '') applyFileText(fileText, fileName, readBy)
+    else setOffered({ text: fileText, fileName, readBy })
   }
 
   const shown = showProblems ? problems : {}
@@ -101,10 +101,23 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
           <TextField label="Company" value={company} onChange={setCompany} error={shown.company} />
         </div>
         <JobFilePicker onText={receiveFileText} />
-        {fileNote && (
+        {fileNote?.readBy === 'text' && (
           <p className="field-hint file-note" role="status">
-            {fileNote}
+            Read {fileNote.fileName}. Check the text below before you save.
           </p>
+        )}
+        {fileNote && fileNote.readBy !== 'text' && (
+          <div className="notice notice--warn" role="status">
+            <Icon name="warning" />
+            <div className="notice-body">
+              <p>
+                {fileNote.readBy === 'ai'
+                  ? `AI read ${fileNote.fileName}, and it can misread words, numbers and names.`
+                  : `${fileNote.fileName} was read as a picture, which can mix up letters (an I and an l, say) and drop spaces.`}{' '}
+                Check every line below before you save.
+              </p>
+            </div>
+          </div>
         )}
         <TextField
           label="Job description"
@@ -145,7 +158,7 @@ export default function JobForm({ heading, lead, initial, saving, error, onSave,
           keepLabel="Keep my text"
           confirmLabel="Use the file's text"
           onKeep={() => setOffered(null)}
-          onConfirm={() => applyFileText(offered.text, offered.fileName)}
+          onConfirm={() => applyFileText(offered.text, offered.fileName, offered.readBy)}
         />
       )}
 

@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 TITLE_MAX = 120
@@ -39,3 +41,5 @@ class JobFileText(BaseModel):
     """The text read from an uploaded job description file. Nothing is saved."""
 
     text: str
+    # Where the text came from. "ocr" and "ai" mean it was read from a picture and may contain mistakes.
+    read_by: Literal["text", "ocr", "ai"]

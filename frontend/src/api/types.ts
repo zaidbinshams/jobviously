@@ -112,9 +112,14 @@ export type JobInput = {
   text: string
 }
 
+/** How the text of an uploaded file was read: straight from the file, by OCR, or by AI. */
+export type JobFileSource = 'text' | 'ocr' | 'ai'
+
 /** The text read from an uploaded job description file. */
 export type JobFileText = {
   text: string
+  /** Where the text came from. "ocr" and "ai" mean it was read from a picture and may contain mistakes. */
+  read_by: JobFileSource
 }
 
 /** One skill a job asks for, and whether the saved profile shows it. */
@@ -175,6 +180,7 @@ export const SCHEMA_FIELDS = {
   } satisfies Record<keyof JobInput, true>,
   JobFileText: {
     text: true,
+    read_by: true,
   } satisfies Record<keyof JobFileText, true>,
   KeywordMatch: {
     name: true,

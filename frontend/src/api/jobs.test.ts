@@ -77,10 +77,10 @@ describe('jobs API', () => {
   })
 
   it('sends an uploaded file as form data and gets its text back', async () => {
-    const fetchMock = stub(json({ text: 'Backend Engineer. We use Python.' }))
+    const fetchMock = stub(json({ text: 'Backend Engineer. We use Python.', read_by: 'text' }))
     const file = new File(['Backend Engineer. We use Python.'], 'job.txt', { type: 'text/plain' })
 
-    await expect(extractJobText(file)).resolves.toEqual({ text: 'Backend Engineer. We use Python.' })
+    await expect(extractJobText(file)).resolves.toEqual({ text: 'Backend Engineer. We use Python.', read_by: 'text' })
 
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/jobs/extract-text')

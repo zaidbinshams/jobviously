@@ -293,3 +293,34 @@ def test_model_chain_drops_blanks_and_repeats():
         _env_file=None, gemini_model="a", gemini_fallback_models=" b, a ,,c"
     )
     assert settings.gemini_models == ["a", "b", "c"]
+
+
+# --- transcribe (reading a scan or photo) -----------------------------------
+
+
+def test_transcribe_sends_the_file_and_the_instruction_and_returns_the_text():
+    client = FakeClient(["  Backend Engineer\n- Python  "])
+
+    text = gemini.transcribe(b"%PDF-bytes", "application/pdf", "Copy the text.", client=client)
+
+    assert text == "Backend Engineer\n- Python"
+    sent = client.models.calls[0]["contents"]
+    assert len(sent) == 2
+    assert sent[0].inline_data.mime_type == "application/pdf"
+    assert sent[0].inline_data.data == b"%PDF-bytes"
+    assert sent[1] == "Copy the text."
+    # Copying text should not be creative.
+    assert client.models.calls[0]["config"].temperature == 0.0
+
+
+def test_transcribe_gives_an_empty_string_when_gemini_says_nothing():
+    assert gemini.transcribe(b"x", "image/png", "Copy.", client=FakeClient([None])) == ""
+
+
+def test_transcribe_uses_the_same_retries_and_fallbacks_as_other_calls(monkeypatch):
+    monkeypatch.setattr(gemini.time, "sleep", lambda _s: None)
+    error = errors.ServerError(503, {"error": {"message": "busy", "status": "UNAVAILABLE"}})
+    client = FakeClient([error, "Backend Engineer"])
+
+    assert gemini.transcribe(b"x", "image/png", "Copy.", client=client) == "Backend Engineer"
+    assert len(client.models.calls) == 2

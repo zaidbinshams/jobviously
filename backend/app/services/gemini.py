@@ -59,7 +59,7 @@ def get_client() -> genai.Client:
 
 def _call_gemini(
     client: genai.Client,
-    contents: str,
+    contents: "str | list[types.Part | str]",
     config: types.GenerateContentConfig,
 ) -> str:
     """Ask Gemini, walking down the model chain if a model keeps failing.
@@ -194,3 +194,21 @@ def generate_structured(
         "Please try again.",
         502,
     )
+
+
+def transcribe(
+    data: bytes,
+    mime_type: str,
+    instruction: str,
+    *,
+    client: genai.Client | None = None,
+) -> str:
+    """Ask Gemini to read a file (an image or a PDF) and reply with plain text.
+
+    Used for scans and photos, which have no text for ordinary code to extract.
+    Returns '' if Gemini replied with nothing.
+    """
+    client = client or get_client()
+    config = types.GenerateContentConfig(temperature=0.0)
+    contents = [types.Part.from_bytes(data=data, mime_type=mime_type), instruction]
+    return _call_gemini(client, contents, config).strip()

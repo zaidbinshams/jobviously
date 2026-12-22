@@ -32,15 +32,17 @@ def create_job(data: JobInput, session_id: SessionId, conn: Conn) -> Job:
 
 @router.post("/extract-text", response_model=JobFileText)
 def extract_job_text(file: UploadFile) -> JobFileText:
-    """Read an uploaded PDF or text file and return its text, to review and save as a job.
+    """Read an uploaded file and return its text, to review and save as a job.
 
+    PDF, Word (.docx), plain text, and scans or photos (read by OCR, or by AI when OCR is unsure) are supported.
     Nothing is stored here: save the job afterwards with POST /api/jobs.
     """
     # Read one byte past the biggest allowed file, so an oversized upload is noticed
     # without loading all of it into memory.
     data = file.file.read(job_file.MAX_FILE_BYTES + 1)
     try:
-        return JobFileText(text=job_file.extract_job_text(file.filename or "", data))
+        result = job_file.extract_job_text(file.filename or "", data)
+        return JobFileText(text=result.text, read_by=result.read_by)
     except job_file.JobFileError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
