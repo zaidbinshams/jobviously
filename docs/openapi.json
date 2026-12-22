@@ -680,6 +680,16 @@
             "title": "Page Count",
             "type": "integer"
           },
+          "read_by": {
+            "default": "text",
+            "enum": [
+              "text",
+              "ocr",
+              "ai"
+            ],
+            "title": "Read By",
+            "type": "string"
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -764,6 +774,16 @@
         "properties": {
           "profile": {
             "$ref": "#/components/schemas/Profile"
+          },
+          "read_by": {
+            "default": "text",
+            "enum": [
+              "text",
+              "ocr",
+              "ai"
+            ],
+            "title": "Read By",
+            "type": "string"
           },
           "warnings": {
             "items": {
@@ -2533,7 +2553,7 @@
     },
     "/api/profile/import": {
       "post": {
-        "description": "Turn an uploaded resume PDF into a draft profile to review.\n\nNothing is saved here. Review the draft, then save it with PUT /api/profile.",
+        "description": "Turn an uploaded resume (a PDF, or a scan or photo of one) into a draft profile to review.\n\nNothing is saved here. Review the draft, then save it with PUT /api/profile.",
         "operationId": "import_profile_from_pdf_api_profile_import_post",
         "requestBody": {
           "content": {
@@ -2575,7 +2595,7 @@
     },
     "/api/profile/import/text": {
       "post": {
-        "description": "Read an uploaded PDF and return its text and links (nothing is stored).",
+        "description": "Read an uploaded resume and return its text and links (nothing is stored).\n\nA PDF with real text is read directly. A scanned PDF or a picture (PNG, JPEG, WebP) is read by OCR,\nor by AI when OCR is unsure, and `read_by` says which.",
         "operationId": "extract_pdf_text_api_profile_import_text_post",
         "requestBody": {
           "content": {

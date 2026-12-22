@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { RESUME_ACCEPT } from '../lib/resumeFile.ts'
 import Icon from './Icon.tsx'
 
 type Props = {
@@ -90,7 +91,7 @@ export default function ImportPanel({ variant, workingOn, error, onFile, onCance
           <input
             className="visually-hidden"
             type="file"
-            accept="application/pdf,.pdf"
+            accept={RESUME_ACCEPT}
             onChange={(event) => {
               const file = event.target.files?.[0]
               // Clear the input so choosing the same file again still counts as a change.
@@ -100,7 +101,7 @@ export default function ImportPanel({ variant, workingOn, error, onFile, onCance
           />
           <Icon name="upload" />
           <span className="dropzone-title">Upload your resume</span>
-          <span className="dropzone-hint">Drop a PDF here, or choose one. Up to 5 MB and 5 pages.</span>
+          <span className="dropzone-hint">Drop a PDF, or a scan or photo of your resume, here, or choose one. Up to 5 MB, and 5 pages for a PDF.</span>
         </label>
       )}
 

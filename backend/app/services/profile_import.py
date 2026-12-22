@@ -293,4 +293,4 @@ def import_profile(pdf: PdfTextResult) -> ProfileImportResult:
     warnings = find_unsupported(draft, pdf.text, pdf.links)
     if _is_empty(profile):
         warnings.insert(0, "No resume sections were recognised. Is this a resume?")
-    return ProfileImportResult(profile=profile, warnings=warnings)
+    return ProfileImportResult(profile=profile, warnings=warnings, read_by=pdf.read_by)

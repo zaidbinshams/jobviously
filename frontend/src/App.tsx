@@ -44,6 +44,7 @@ function Screen({ workspace }: { workspace: Workspace }) {
         fileName={importState.fileName}
         profile={importState.profile}
         warnings={importState.warnings}
+        readBy={importState.readBy}
         saveState={saveState}
         onSave={workspace.saveDraft}
         onDiscard={workspace.backToProfile}

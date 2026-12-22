@@ -8,7 +8,7 @@ anything that isn't in your profile.
 > Status: work in progress. Built one milestone per commit.
 
 ## Planned features (Phase 1)
-- Master profile extracted from a PDF resume, reviewable and editable
+- Master profile extracted from a PDF resume (or a scan or photo of one), reviewable and editable
 - Job description input and match analysis (keywords found vs. missing, score)
 - Add missing skills or projects to your profile, or to a single application
 - Tailored one-page resume (LaTeX source + PDF) with a diff of what changed and why

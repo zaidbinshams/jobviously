@@ -9,8 +9,9 @@ from pdf_helpers import make_pdf
 
 from app.schemas.importing import PdfLink, PdfTextResult
 from app.schemas.profile_draft import ProfileDraft
-from app.services import profile_import
+from app.services import job_file, profile_import
 from app.services.gemini import GeminiError
+from app.services.ocr import OcrResult
 from app.services.profile_import import (
     build_prompt,
     find_unsupported,
@@ -371,6 +372,8 @@ def test_an_empty_draft_warns_that_nothing_was_recognised(monkeypatch):
 
 # Long enough to count as real text (a PDF with under 50 characters is
 # treated as a scan).
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
 RESUMEISH_PDF_LINES = [
     "Jane Doe",
     "Software engineer with React and Python experience at Acme Corp.",
@@ -408,14 +411,61 @@ def test_endpoint_does_not_save_anything(client, monkeypatch):
     assert client.get("/api/profile", headers=headers).status_code == 404
 
 
-def test_endpoint_rejects_a_scanned_pdf_without_calling_gemini(client, monkeypatch):
+@pytest.fixture
+def no_picture_reading(monkeypatch):
+    """Tesseract is 'not installed' and the AI finds no text, so a scan cannot be read."""
+    monkeypatch.setattr(job_file.ocr, "read_image_file", lambda data: None)
+    monkeypatch.setattr(job_file.ocr, "read_pdf_file", lambda data: None)
+    monkeypatch.setattr(job_file.gemini, "transcribe", lambda *args, **kwargs: "NO_TEXT")
+
+
+def test_endpoint_rejects_an_unreadable_scan_without_building_a_profile(client, monkeypatch, no_picture_reading):
     def must_not_run(*args, **kwargs):
-        raise AssertionError("Gemini should not be called for a scanned PDF")
+        raise AssertionError("No profile should be built from a scan nothing could read")
 
     monkeypatch.setattr(profile_import, "generate_structured", must_not_run)
     response = upload(client, make_pdf([]))
     assert response.status_code == 422
-    assert "scanned" in response.json()["detail"]
+    assert "clearer scan or photo" in response.json()["detail"]
+
+
+def test_endpoint_builds_a_draft_from_a_scanned_pdf_and_says_it_was_read_by_ocr(client, monkeypatch):
+    scan = OcrResult(RESUME_TEXT, confidence=94.0, words=120)
+    monkeypatch.setattr(job_file.ocr, "read_pdf_file", lambda data: scan)
+    monkeypatch.setattr(profile_import, "generate_structured", lambda *a, **k: good_draft())
+
+    response = upload(client, make_pdf([]))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["read_by"] == "ocr"
+    assert body["profile"]["experience"][0]["company"] == "Acme Corp"
+
+
+def test_endpoint_sends_the_scanned_text_to_gemini_without_links(client, monkeypatch):
+    scan = OcrResult(RESUME_TEXT, confidence=94.0, words=120)
+    monkeypatch.setattr(job_file.ocr, "read_image_file", lambda data: scan)
+    prompts = []
+
+    def fake(prompt, schema, **kwargs):
+        prompts.append(prompt)
+        return good_draft()
+
+    monkeypatch.setattr(profile_import, "generate_structured", fake)
+
+    response = client.post("/api/profile/import", files={"file": ("cv.png", PNG, "image/png")})
+
+    assert response.status_code == 200
+    assert "Acme Corp" in prompts[0]
+    assert "<hidden_links>\n(none)\n</hidden_links>" in prompts[0]
+
+
+def test_a_text_pdf_import_says_it_was_read_as_text(client, monkeypatch):
+    monkeypatch.setattr(profile_import, "generate_structured", lambda *a, **k: good_draft())
+
+    response = upload(client, make_pdf(RESUMEISH_PDF_LINES))
+
+    assert response.json()["read_by"] == "text"
 
 
 def test_endpoint_rejects_a_non_pdf(client):

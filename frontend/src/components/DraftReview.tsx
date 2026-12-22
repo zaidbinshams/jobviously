@@ -1,5 +1,5 @@
 import type { SaveState } from '../hooks/useProfileWorkspace.ts'
-import type { Profile } from '../api/types.ts'
+import type { JobFileSource, Profile } from '../api/types.ts'
 import Icon from './Icon.tsx'
 import ProfileView from './ProfileView.tsx'
 
@@ -7,12 +7,14 @@ type Props = {
   fileName: string
   profile: Profile
   warnings: string[]
+  /** "ocr" or "ai" when the resume was a scan or photo, so the text may have been misread. */
+  readBy: JobFileSource
   saveState: SaveState
   onSave: () => void
   onDiscard: () => void
 }
 
-export default function DraftReview({ fileName, profile, warnings, saveState, onSave, onDiscard }: Props) {
+export default function DraftReview({ fileName, profile, warnings, readBy, saveState, onSave, onDiscard }: Props) {
   const saving = saveState.status === 'saving'
 
   return (
@@ -21,6 +23,21 @@ export default function DraftReview({ fileName, profile, warnings, saveState, on
       <p className="sheet-lead">
         This is what we read from {fileName}. Nothing is saved until you choose Save profile.
       </p>
+
+      {(readBy === 'ocr' || readBy === 'ai') && (
+        <div className="notice notice--warn" role="status">
+          <Icon name="warning" />
+          <div className="notice-body">
+            <p>
+              {readBy === 'ai'
+                ? `AI read ${fileName} from a picture, and it can misread words, numbers, names and links.`
+                : `${fileName} was read as a picture, which can mix up letters (an I and an l, say), drop spaces and lose links.`}{' '}
+              Check every section below before you save. Links shown only as a word, such as GitHub, are not in the
+              picture, so add them when you edit your profile.
+            </p>
+          </div>
+        </div>
+      )}
 
       {warnings.length > 0 && (
         <div className="notice notice--warn">

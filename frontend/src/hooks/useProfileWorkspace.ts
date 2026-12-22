@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { describeError } from '../api/errors.ts'
 import { importProfile } from '../api/imports.ts'
 import { getProfile, saveProfile } from '../api/profile.ts'
-import type { Profile } from '../api/types.ts'
+import type { JobFileSource, Profile } from '../api/types.ts'
 import { validateResumeFile } from '../lib/resumeFile.ts'
 
 type LoadState = { status: 'loading' } | { status: 'failed'; message: string } | { status: 'ready' }
@@ -13,7 +13,7 @@ export type ImportState =
   | { status: 'choosing' }
   | { status: 'working'; fileName: string }
   | { status: 'failed'; message: string }
-  | { status: 'draft'; fileName: string; profile: Profile; warnings: string[] }
+  | { status: 'draft'; fileName: string; profile: Profile; warnings: string[]; readBy: JobFileSource }
 
 export type SaveState =
   | { status: 'idle' }
@@ -89,6 +89,7 @@ export function useProfileWorkspace() {
           fileName: file.name,
           profile: result.profile,
           warnings: result.warnings,
+          readBy: result.read_by,
         })
       })
       .catch((error: unknown) => {

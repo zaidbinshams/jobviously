@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from app.schemas.profile import Profile
@@ -19,6 +21,8 @@ class PdfTextResult(BaseModel):
     # True when almost no text was found (probably a scan or an image-only PDF).
     looks_scanned: bool
     links: list[PdfLink] = Field(default_factory=list)
+    # "text": taken straight from the file. "ocr" or "ai": read from a scan or photo, so it may contain mistakes.
+    read_by: Literal["text", "ocr", "ai"] = "text"
 
 
 class ProfileImportResult(BaseModel):
@@ -27,3 +31,5 @@ class ProfileImportResult(BaseModel):
     profile: Profile
     # Things the user should double-check, e.g. text that is not in the resume.
     warnings: list[str] = Field(default_factory=list)
+    # How the resume was read. "ocr" and "ai" mean it came from a scan or photo and may contain misread words.
+    read_by: Literal["text", "ocr", "ai"] = "text"

@@ -174,7 +174,7 @@ describe('importing a resume', () => {
     const notes = new File(['hello'], 'notes.txt', { type: 'text/plain' })
     await user.upload(await screen.findByLabelText(/upload your resume/i), notes)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('That file is not a PDF.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('That file is not a PDF or a picture.')
     expect(api.calls.some((call) => call.path === '/api/profile/import')).toBe(false)
   })
 

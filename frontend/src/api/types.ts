@@ -90,6 +90,8 @@ export type Profile = {
 export type ProfileImportResult = {
   profile: Profile
   warnings: string[]
+  /** How the resume was read. "ocr" and "ai" mean it came from a scan or photo and may contain misread words. */
+  read_by: JobFileSource
 }
 
 /** A saved job, as shown in the list (no description text). */
@@ -276,6 +278,7 @@ export const SCHEMA_FIELDS = {
   ProfileImportResult: {
     profile: true,
     warnings: true,
+    read_by: true,
   } satisfies Record<keyof ProfileImportResult, true>,
   JobSummary: {
     id: true,

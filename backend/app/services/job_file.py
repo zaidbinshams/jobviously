@@ -32,6 +32,7 @@ UNKNOWN_MESSAGE = (
     "Upload a PDF, Word (.docx), text (.txt) or image (.png, .jpg) file, or paste the job description."
 )
 BAD_DOCX_MESSAGE = "Could not read this Word file. It may be corrupted or password-protected."
+NOTHING_FOUND_MESSAGE = "Could not find any readable text in that file. Paste the job description instead."
 
 IMAGE_TYPES = {  # first bytes of the file -> what to tell Gemini it is
     b"\x89PNG\r\n\x1a\n": "image/png",
@@ -170,18 +171,26 @@ def _read_docx(data: bytes) -> JobFileResult:
 # --- scans and photos -------------------------------------------------------
 
 
-def _read_with_ai(data: bytes, mime_type: str) -> JobFileResult:
-    reply = gemini.transcribe(data, mime_type, READ_INSTRUCTION)
+def _read_with_ai(data: bytes, mime_type: str, instruction: str, nothing_found: str) -> JobFileResult:
+    reply = gemini.transcribe(data, mime_type, instruction)
     # Models sometimes wrap the answer in a code block even when told not to.
     reply = re.sub(r"^```[a-z]*\n|\n```$", "", reply.strip())
     text = _tidy(reply)
     if not text or text == "NO_TEXT":
-        raise JobFileError("Could not find any readable text in that file. Paste the job description instead.")
+        raise JobFileError(nothing_found)
     return JobFileResult(text, read_by="ai")
 
 
-def _read_picture(data: bytes, mime_type: str) -> JobFileResult:
-    """OCR first (free, private, no quota). Gemini only when OCR is not confident about what it read."""
+def read_picture(
+    data: bytes,
+    mime_type: str,
+    instruction: str = READ_INSTRUCTION,
+    nothing_found: str = NOTHING_FOUND_MESSAGE,
+) -> JobFileResult:
+    """OCR first (free, private, no quota). Gemini only when OCR is not confident about what it read.
+
+    Resume import uses this too, with its own instruction for Gemini and its own message for "no text".
+    """
     try:
         if mime_type == "application/pdf":
             found = ocr.read_pdf_file(data)
@@ -195,7 +204,7 @@ def _read_picture(data: bytes, mime_type: str) -> JobFileResult:
         return JobFileResult(text, read_by="ocr")
 
     try:
-        return _read_with_ai(data, mime_type)
+        return _read_with_ai(data, mime_type, instruction, nothing_found)
     except gemini.GeminiError:
         # No key, no quota, or Gemini is down: a rough OCR result is better than nothing.
         if text:
@@ -203,7 +212,7 @@ def _read_picture(data: bytes, mime_type: str) -> JobFileResult:
         raise
 
 
-def _image_type(data: bytes) -> str | None:
+def image_type(data: bytes) -> str | None:
     for signature, mime_type in IMAGE_TYPES.items():
         if data.startswith(signature):
             return mime_type
@@ -221,7 +230,7 @@ def _read_pdf(data: bytes) -> JobFileResult:
     except PdfExtractionError as exc:
         raise JobFileError(str(exc), exc.status_code) from exc
     if pdf.looks_scanned:
-        return _read_picture(data, "application/pdf")
+        return read_picture(data, "application/pdf")
     return JobFileResult(_tidy(pdf.text))
 
 
@@ -238,11 +247,11 @@ def extract_job_text(filename: str, data: bytes) -> JobFileResult:
             raise _too_big("PDF")
         return _read_pdf(data)
 
-    image_type = _image_type(data)
-    if image_type is not None:
+    image_type_found = image_type(data)
+    if image_type_found is not None:
         if len(data) > MAX_FILE_BYTES:
             raise _too_big("image")
-        return _read_picture(data, image_type)
+        return read_picture(data, image_type_found)
 
     if name.endswith(".docx") or (data.startswith(b"PK\x03\x04") and _has_document_xml(data)):
         if len(data) > MAX_FILE_BYTES:
