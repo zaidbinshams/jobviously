@@ -1,5 +1,5 @@
 import { apiDownload, apiRequest, type Download } from './client.ts'
-import type { Job, JobAnalysis, JobFileText, JobInput, JobSummary, SkillChoice, Tailoring } from './types.ts'
+import type { Job, JobAnalysis, JobFileText, JobInput, JobSummary, LayoutChoice, SkillChoice, Tailoring } from './types.ts'
 
 /** This browser's saved jobs, newest first, without the description text. */
 export function listJobs(signal?: AbortSignal): Promise<JobSummary[]> {
@@ -64,12 +64,17 @@ export function tailorJob(jobId: string): Promise<Tailoring> {
   return apiRequest<Tailoring>(`/api/jobs/${encodeURIComponent(jobId)}/tailor`, { method: 'POST' })
 }
 
+/** Jobviously's own layout needs no query; the user's uploaded layout is asked for by name. */
+function layoutQuery(layout: LayoutChoice): string {
+  return layout === 'mine' ? '?layout=mine' : ''
+}
+
 /** The tailored resume as a PDF (built on the server). `pages` says how long it came out. */
-export function downloadResumePdf(jobId: string): Promise<Download> {
-  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/pdf`)
+export function downloadResumePdf(jobId: string, layout: LayoutChoice = 'classic'): Promise<Download> {
+  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/pdf${layoutQuery(layout)}`)
 }
 
 /** The tailored resume as LaTeX source. */
-export function downloadResumeLatex(jobId: string): Promise<Download> {
-  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/latex`)
+export function downloadResumeLatex(jobId: string, layout: LayoutChoice = 'classic'): Promise<Download> {
+  return apiDownload(`/api/jobs/${encodeURIComponent(jobId)}/tailoring/latex${layoutQuery(layout)}`)
 }

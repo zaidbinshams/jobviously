@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.db import init_db
-from app.routers import imports, jobs, profile
+from app.routers import imports, jobs, layout, profile
 from app.services.gemini import GeminiError, gemini_error_handler
 
 settings = get_settings()
@@ -41,6 +41,7 @@ app.add_exception_handler(GeminiError, gemini_error_handler)
 app.include_router(profile.router)
 app.include_router(imports.router)
 app.include_router(jobs.router)
+app.include_router(layout.router)
 
 
 @app.get("/api/health", tags=["system"])

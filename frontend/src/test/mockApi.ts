@@ -75,6 +75,7 @@ const defaultRoutes: Routes = {
   'GET /api/health': () => jsonResponse({ status: 'ok', app: 'Jobviously' }),
   'GET /api/profile': () => jsonResponse({ detail: 'No profile saved yet.' }, 404),
   'GET /api/jobs': () => jsonResponse([]),
+  'GET /api/layout': () => jsonResponse({ custom: null }),
 }
 
 function compile(key: string) {
@@ -89,7 +90,7 @@ function compile(key: string) {
 
 /**
  * Replace fetch with a fake backend. Pass a handler for each route a test cares about;
- * health defaults to "up", the profile to "nothing saved yet" and the job list to empty.
+ * health defaults to "up", the profile to "nothing saved yet", the job list to empty and the uploaded layout to "none".
  * `calls` records every request, so tests can check what the page sent.
  */
 export function mockApi(routes: Routes = {}) {
@@ -105,9 +106,11 @@ export function mockApi(routes: Routes = {}) {
       const body = init?.body
       calls.push({ method, path, body })
 
+      // Routes match on the path alone; `calls` keeps the whole address, query included.
+      const pathOnly = path.split('?')[0]
       for (const route of compiled) {
         if (route.method !== method) continue
-        const match = route.regex.exec(path)
+        const match = route.regex.exec(pathOnly)
         if (!match) continue
         const params = Object.fromEntries(route.names.map((name, i) => [name, decodeURIComponent(match[i + 1])]))
         return handlers[route.handlerKey]({ body, params })

@@ -36,6 +36,12 @@ _FORBIDDEN = re.compile(
     r"catcode|csname|scantokens|directlua|pdfshellescape|special)(?![A-Za-z])|\^\^"
 )
 
+def forbidden_command(source: str) -> str | None:
+    """The first command in `source` that Jobviously does not allow, or None."""
+    found = _FORBIDDEN.search(source)
+    return found.group(0) if found else None
+
+
 class LatexError(Exception):
     """A compile problem, with a message that is safe to show the user."""
 
@@ -90,10 +96,10 @@ def page_count(pdf: bytes) -> int:
 
 def compile_pdf(source: str) -> CompiledPdf:
     """Compile LaTeX source to a PDF, or raise LatexError."""
-    forbidden = _FORBIDDEN.search(source)
+    forbidden = forbidden_command(source)
     if forbidden:
         raise LatexError(
-            f"The template uses {forbidden.group(0)!r}, which Jobviously does not allow "
+            f"The template uses {forbidden!r}, which Jobviously does not allow "
             "because it can read files or run programs."
         )
     engine = find_engine()

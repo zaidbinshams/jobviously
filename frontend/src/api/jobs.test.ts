@@ -149,4 +149,19 @@ describe('jobs API', () => {
 
     await expect(downloadResumePdf(job.id)).rejects.toMatchObject({ status: 404, message: 'This job has no tailored resume yet.' })
   })
+
+  it('asks for the uploaded layout by name, and for Jobviously\'s layout with no extra query', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('x')) // a new response each time: a body can be read once
+    vi.stubGlobal('fetch', fetchMock)
+
+    await downloadResumePdf(job.id, 'mine')
+    await downloadResumeLatex(job.id, 'mine')
+    await downloadResumePdf(job.id, 'classic')
+
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      '/api/jobs/abc123def456/tailoring/pdf?layout=mine',
+      '/api/jobs/abc123def456/tailoring/latex?layout=mine',
+      '/api/jobs/abc123def456/tailoring/pdf',
+    ])
+  })
 })

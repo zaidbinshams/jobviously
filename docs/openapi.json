@@ -73,6 +73,21 @@
         "title": "Body_import_profile_from_pdf_api_profile_import_post",
         "type": "object"
       },
+      "Body_upload_layout_api_layout_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_layout_api_layout_post",
+        "type": "object"
+      },
       "Bullet": {
         "additionalProperties": false,
         "properties": {
@@ -174,6 +189,51 @@
           }
         },
         "title": "Contact",
+        "type": "object"
+      },
+      "CustomLayout": {
+        "description": "The layout a user uploaded, as shown on the tailored page.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "left_out": {
+            "description": "Sections of the profile that this layout has no place for.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Left Out",
+            "type": "array"
+          },
+          "name": {
+            "description": "The name of the file that was uploaded.",
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Things worth knowing: what was changed in the file, and details the layout does not show.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "pages": {
+            "description": "How many pages the whole profile takes in this layout.",
+            "title": "Pages",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "created_at",
+          "pages",
+          "notes",
+          "left_out"
+        ],
+        "title": "CustomLayout",
         "type": "object"
       },
       "DroppedItem": {
@@ -537,6 +597,26 @@
           "evidence"
         ],
         "title": "KeywordMatch",
+        "type": "object"
+      },
+      "LayoutStatus": {
+        "description": "Whether this session has an uploaded layout.",
+        "properties": {
+          "custom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "custom"
+        ],
+        "title": "LayoutStatus",
         "type": "object"
       },
       "Link": {
@@ -1792,6 +1872,22 @@
             }
           },
           {
+            "description": "'classic' is Jobviously's own layout. 'mine' is the layout you uploaded.",
+            "in": "query",
+            "name": "layout",
+            "required": false,
+            "schema": {
+              "default": "classic",
+              "description": "'classic' is Jobviously's own layout. 'mine' is the layout you uploaded.",
+              "enum": [
+                "classic",
+                "mine"
+              ],
+              "title": "Layout",
+              "type": "string"
+            }
+          },
+          {
             "in": "header",
             "name": "x-session-id",
             "required": true,
@@ -1841,6 +1937,22 @@
             }
           },
           {
+            "description": "'classic' is Jobviously's own layout. 'mine' is the layout you uploaded.",
+            "in": "query",
+            "name": "layout",
+            "required": false,
+            "schema": {
+              "default": "classic",
+              "description": "'classic' is Jobviously's own layout. 'mine' is the layout you uploaded.",
+              "enum": [
+                "classic",
+                "mine"
+              ],
+              "title": "Layout",
+              "type": "string"
+            }
+          },
+          {
             "in": "header",
             "name": "x-session-id",
             "required": true,
@@ -1872,6 +1984,177 @@
         "summary": "Download Pdf",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/layout": {
+      "delete": {
+        "description": "Remove the uploaded layout. Jobviously's own layout stays available.",
+        "operationId": "delete_layout_api_layout_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Layout",
+        "tags": [
+          "layout"
+        ]
+      },
+      "get": {
+        "description": "The layout this session uploaded, if any.",
+        "operationId": "read_layout_api_layout_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Layout",
+        "tags": [
+          "layout"
+        ]
+      },
+      "post": {
+        "description": "Turn an uploaded LaTeX resume (.tex) into a layout. Replaces an earlier one.\n\nThe AI makes a template from the file. Code then fills it with your profile, checks the result and builds a PDF\nbefore anything is saved. This can take up to a minute.",
+        "operationId": "upload_layout_api_layout_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_layout_api_layout_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomLayout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Layout",
+        "tags": [
+          "layout"
+        ]
+      }
+    },
+    "/api/layout/preview": {
+      "get": {
+        "description": "A PDF of your whole profile in your uploaded layout, to compare with your original resume.",
+        "operationId": "preview_layout_api_layout_preview_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The whole profile in the uploaded layout."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Layout",
+        "tags": [
+          "layout"
         ]
       }
     },

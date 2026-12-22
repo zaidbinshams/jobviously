@@ -224,6 +224,26 @@ export type Tailoring = {
   resume: TailoredResume
 }
 
+/** A resume layout the user uploaded as LaTeX. The template made from it stays on the server. */
+export type CustomLayout = {
+  /** The name of the file that was uploaded. */
+  name: string
+  created_at: string
+  /** How many pages the whole profile takes in this layout. */
+  pages: number
+  /** Things worth knowing: what was changed in the file, and details the layout does not show. */
+  notes: string[]
+  /** Sections of the profile that this layout has no place for. */
+  left_out: string[]
+}
+
+export type LayoutStatus = {
+  custom: CustomLayout | null
+}
+
+/** Which layout a PDF or LaTeX download uses: Jobviously's own, or the one the user uploaded. */
+export type LayoutChoice = 'classic' | 'mine'
+
 // `Record<keyof T, true>` makes TypeScript insist that every field of the type is
 // listed here, and nothing else. The test then checks these lists against the API.
 export const SCHEMA_FIELDS = {
@@ -329,6 +349,16 @@ export const SCHEMA_FIELDS = {
     created_at: true,
     resume: true,
   } satisfies Record<keyof Tailoring, true>,
+  CustomLayout: {
+    name: true,
+    created_at: true,
+    pages: true,
+    notes: true,
+    left_out: true,
+  } satisfies Record<keyof CustomLayout, true>,
+  LayoutStatus: {
+    custom: true,
+  } satisfies Record<keyof LayoutStatus, true>,
   SkillChoiceInput: {
     skill: true,
     choice: true,

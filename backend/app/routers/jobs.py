@@ -1,6 +1,7 @@
 import re
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, status
 
 from app.deps import Conn, SessionId
 from app.schemas.analysis import JobAnalysis, KeywordMatch, SkillChoiceInput, SkillInput
@@ -12,6 +13,7 @@ from app.services import (
     job_store,
     latex_compile,
     latex_render,
+    layout_store,
     profile_skills,
     profile_store,
     skill_choices,
@@ -162,16 +164,30 @@ def read_tailoring(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
     return saved
 
 
-def _resume_source(conn: Conn, session_id: str, job_id: str) -> tuple[Profile, str]:
-    """The LaTeX source of this job's tailored resume, and the profile it was made from."""
+Layout = Literal["classic", "mine"]
+LayoutParam = Annotated[
+    Layout, Query(description="'classic' is Jobviously's own layout. 'mine' is the layout you uploaded.")
+]
+
+
+def _resume_source(conn: Conn, session_id: str, job_id: str, layout: Layout) -> tuple[Profile, str]:
+    """The LaTeX source of this job's tailored resume in the chosen layout, and the profile it was made from."""
     job, profile = _job_and_profile(conn, session_id, job_id)
     saved = tailoring_store.get_latest(conn, job.id)
     if saved is None:
         raise HTTPException(status_code=404, detail="This job has no tailored resume yet.")
+    custom = None
+    if layout == "mine":
+        custom = layout_store.get(conn, session_id)
+        if custom is None:
+            raise HTTPException(status_code=409, detail="You have not uploaded a layout yet.")
     try:
-        return profile, latex_render.render_classic(profile, saved.resume)
+        if custom is None:
+            return profile, latex_render.render_classic(profile, saved.resume)
+        return profile, latex_render.render_template(custom.template, profile, saved.resume)
     except latex_render.TemplateProblem as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        # A problem in Jobviously's own layout is our bug. A problem in the user's layout is theirs to fix.
+        raise HTTPException(status_code=500 if custom is None else 422, detail=str(exc)) from exc
 
 
 def _file_name(profile: Profile, extension: str) -> str:
@@ -185,9 +201,9 @@ def _file_name(profile: Profile, extension: str) -> str:
     response_class=Response,
     responses={200: {"content": {"application/x-tex": {}}, "description": "The LaTeX source of the tailored resume."}},
 )
-def download_latex(job_id: str, session_id: SessionId, conn: Conn) -> Response:
+def download_latex(job_id: str, session_id: SessionId, conn: Conn, layout: LayoutParam = "classic") -> Response:
     """The tailored resume as LaTeX source, to edit or compile yourself."""
-    profile, source = _resume_source(conn, session_id, job_id)
+    profile, source = _resume_source(conn, session_id, job_id, layout)
     return Response(
         content=source,
         media_type="application/x-tex",
@@ -200,9 +216,9 @@ def download_latex(job_id: str, session_id: SessionId, conn: Conn) -> Response:
     response_class=Response,
     responses={200: {"content": {"application/pdf": {}}, "description": "The tailored resume as a PDF."}},
 )
-def download_pdf(job_id: str, session_id: SessionId, conn: Conn) -> Response:
+def download_pdf(job_id: str, session_id: SessionId, conn: Conn, layout: LayoutParam = "classic") -> Response:
     """The tailored resume as a PDF. The page count is sent in the X-Page-Count header."""
-    profile, source = _resume_source(conn, session_id, job_id)
+    profile, source = _resume_source(conn, session_id, job_id, layout)
     try:
         built = latex_compile.compile_pdf(source)
     except latex_compile.LatexError as exc:

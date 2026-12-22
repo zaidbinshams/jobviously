@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS tailorings (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tailorings_job ON tailorings (job_id, created_at);
+
+-- The resume layout a user uploaded as LaTeX, already turned into a template. One per session.
+CREATE TABLE IF NOT EXISTS layouts (
+    session_id    TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    template      TEXT NOT NULL,
+    pages         INTEGER NOT NULL,
+    notes_json    TEXT NOT NULL,
+    left_out_json TEXT NOT NULL,
+    created_at    TEXT NOT NULL
+);
 """
 
 

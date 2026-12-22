@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import { describeError } from '../api/errors.ts'
-import type { Download } from '../api/client.ts'
 import { downloadResumeLatex, downloadResumePdf, getJob, getTailoring, tailorJob } from '../api/jobs.ts'
-import type { Job, TailoredBullet, TailoredEntry, TailoredResume, Tailoring } from '../api/types.ts'
+import type { Job, LayoutChoice, TailoredBullet, TailoredEntry, TailoredResume, Tailoring } from '../api/types.ts'
+import { saveFile } from '../lib/saveFile.ts'
 import Icon from './Icon.tsx'
+import LayoutPicker from './LayoutPicker.tsx'
 
 type State =
   | { status: 'loading' }
@@ -216,18 +217,6 @@ function Working() {
   )
 }
 
-/** Hand a downloaded file to the browser as if the user had clicked a download link. */
-function saveFile(file: Download, fallbackName: string) {
-  const url = URL.createObjectURL(file.blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.filename ?? fallbackName
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
-}
-
 /** The tailored resume of one job, shown as plain text. */
 export default function TailoredPage() {
   const { jobId = '' } = useParams()
@@ -244,6 +233,8 @@ function Tailored({ jobId }: { jobId: string }) {
   const [making, setMaking] = useState<'pdf' | 'tex' | null>(null)
   const [downloadError, setDownloadError] = useState<string>()
   const [pages, setPages] = useState<number | null>(null)
+  // Which layout the downloads use: Jobviously's own unless the user picks the one they uploaded.
+  const [layout, setLayout] = useState<LayoutChoice>('classic')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -282,7 +273,7 @@ function Tailored({ jobId }: { jobId: string }) {
     setMaking(kind)
     setDownloadError(undefined)
     try {
-      const file = kind === 'pdf' ? await downloadResumePdf(jobId) : await downloadResumeLatex(jobId)
+      const file = kind === 'pdf' ? await downloadResumePdf(jobId, layout) : await downloadResumeLatex(jobId, layout)
       saveFile(file, kind === 'pdf' ? 'resume.pdf' : 'resume.tex')
       if (kind === 'pdf') setPages(file.pages)
     } catch (failure) {
@@ -370,6 +361,13 @@ function Tailored({ jobId }: { jobId: string }) {
       {tailoring && !working && (
         <section className="tailored-section" aria-label="Download">
           <h2 className="section-title">Download</h2>
+          <LayoutPicker
+            choice={layout}
+            onChoice={(choice) => {
+              setLayout(choice)
+              setPages(null) // the page count belongs to the PDF made in the other layout
+            }}
+          />
           <div className="screen-actions">
             <button className="button" type="button" disabled={making !== null} onClick={() => void download('pdf')}>
               {making === 'pdf' ? 'Building the PDF…' : 'Download PDF'}

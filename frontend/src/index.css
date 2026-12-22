@@ -1040,3 +1040,44 @@ a.button {
   font-size: 0.875rem;
   color: var(--ink-soft);
 }
+
+/* Choosing the resume layout */
+
+.layout-choice {
+  margin: var(--space-4) 0;
+  padding: 0;
+  border: 0;
+}
+
+.layout-choice legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.layout-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.layout-option input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.layout-option input:disabled + span {
+  color: var(--ink-soft);
+}
+
+.layout-details {
+  margin: var(--space-3) 0;
+}
+
+.layout-notes {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+}
