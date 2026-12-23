@@ -17,6 +17,22 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/app.db"
     allowed_origins: str = "http://localhost:5173"
 
+    # --- Limits that keep a free public demo from being drained (see app/limits.py) ---
+    # How many AI-using requests (reading a resume, tailoring, converting a layout) one visitor may make per hour.
+    rate_ai_per_hour: int = 30
+    # How many PDF or LaTeX builds one visitor may ask for per hour.
+    rate_build_per_hour: int = 60
+    # How many AI-using requests everyone together may make per day. Set it below your Gemini key's daily quota.
+    ai_daily_limit: int = 150
+    # How many heavy jobs (OCR, LaTeX builds) may run at the same moment. Keeps memory low on a small server.
+    max_heavy_jobs: int = 2
+    # Largest request body the server accepts, in bytes. The biggest upload is 5 MB, plus the form around it.
+    max_request_bytes: int = 6 * 1024 * 1024
+    # How many proxies sit between the visitor and this server (0 = none, so X-Forwarded-For is ignored).
+    # With nginx in front (docker compose) this is 1. Only set it when a proxy really adds that header,
+    # because a visitor can send the header too.
+    trusted_proxy_hops: int = 0
+
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
         env_file_encoding="utf-8",

@@ -2,6 +2,7 @@ import { Navigate, type RouteObject } from 'react-router'
 import App from './App.tsx'
 import JobAnalysisPage from './components/JobAnalysisPage.tsx'
 import JobsList from './components/JobsList.tsx'
+import PrivacyPage from './components/PrivacyPage.tsx'
 import TailoredPage from './components/TailoredPage.tsx'
 import { EditJobPage, NewJobPage } from './components/JobPages.tsx'
 
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
       { path: 'jobs/:jobId', element: <JobAnalysisPage /> },
       { path: 'jobs/:jobId/edit', element: <EditJobPage /> },
       { path: 'jobs/:jobId/tailored', element: <TailoredPage /> },
+      { path: 'privacy', element: <PrivacyPage /> },
       { path: '*', element: <Navigate to="/profile" replace /> },
     ],
   },

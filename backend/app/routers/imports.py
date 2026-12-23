@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, UploadFile
 
+from app.limits import AI_LIMITS
 from app.schemas.importing import PdfTextResult, ProfileImportResult
 from app.services import profile_import, resume_file
 from app.services.pdf_extract import MAX_PDF_BYTES, PdfExtractionError
@@ -18,7 +19,7 @@ def _read_resume(file: UploadFile) -> PdfTextResult:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
-@router.post("/text", response_model=PdfTextResult)
+@router.post("/text", response_model=PdfTextResult, dependencies=AI_LIMITS)
 def extract_pdf_text(file: UploadFile) -> PdfTextResult:
     """Read an uploaded resume and return its text and links (nothing is stored).
 
@@ -28,7 +29,7 @@ def extract_pdf_text(file: UploadFile) -> PdfTextResult:
     return _read_resume(file)
 
 
-@router.post("", response_model=ProfileImportResult)
+@router.post("", response_model=ProfileImportResult, dependencies=AI_LIMITS)
 def import_profile_from_pdf(file: UploadFile) -> ProfileImportResult:
     """Turn an uploaded resume (a PDF, or a scan or photo of one) into a draft profile to review.
 

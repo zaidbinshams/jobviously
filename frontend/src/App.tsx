@@ -146,6 +146,10 @@ export default function App() {
           }
         />
       </main>
+
+      <footer className="app-footer">
+        <Link to="/privacy">Privacy and your data</Link>
+      </footer>
     </>
   )
 }

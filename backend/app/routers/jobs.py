@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, status
 
 from app.deps import Conn, SessionId
+from app.limits import AI_LIMITS, BUILD_LIMITS
 from app.schemas.analysis import JobAnalysis, KeywordMatch, SkillChoiceInput, SkillInput
 from app.schemas.jobs import MAX_JOBS_PER_SESSION, Job, JobFileText, JobInput, JobSummary
 from app.schemas.profile import Profile
@@ -47,7 +48,7 @@ def create_job(data: JobInput, session_id: SessionId, conn: Conn) -> Job:
         )
 
 
-@router.post("/extract-text", response_model=JobFileText)
+@router.post("/extract-text", response_model=JobFileText, dependencies=AI_LIMITS)
 def extract_job_text(file: UploadFile) -> JobFileText:
     """Read an uploaded file and return its text, to review and save as a job.
 
@@ -143,7 +144,7 @@ def add_skill_to_profile(job_id: str, data: SkillInput, session_id: SessionId, c
     return _analysis(conn, job, profile)
 
 
-@router.post("/{job_id}/tailor", response_model=Tailoring, status_code=status.HTTP_201_CREATED)
+@router.post("/{job_id}/tailor", response_model=Tailoring, status_code=status.HTTP_201_CREATED, dependencies=AI_LIMITS)
 def tailor_job(job_id: str, session_id: SessionId, conn: Conn) -> Tailoring:
     """Ask the AI to pick, order and reword what the profile says for this job. Saved as a new version."""
     job, profile = _job_and_profile(conn, session_id, job_id)
@@ -263,6 +264,7 @@ def _fit_headers(fitted: latex_fit.Fitted) -> dict[str, str]:
 
 @router.get(
     "/{job_id}/tailoring/latex",
+    dependencies=BUILD_LIMITS,
     response_class=Response,
     responses={200: {"content": {"application/x-tex": {}}, "description": "The LaTeX source of the tailored resume."}},
 )
@@ -293,6 +295,7 @@ def download_latex(
 
 @router.get(
     "/{job_id}/tailoring/pdf",
+    dependencies=BUILD_LIMITS,
     response_class=Response,
     responses={200: {"content": {"application/pdf": {}}, "description": "The tailored resume as a PDF."}},
 )

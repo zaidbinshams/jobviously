@@ -29,3 +29,13 @@ export function getSessionId(): string {
     return memoryId
   }
 }
+
+/** Forget this browser's id, so the next call to getSessionId makes a fresh one. */
+export function forgetSessionId(): void {
+  memoryId = null
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage is blocked: there was nothing saved to remove.
+  }
+}

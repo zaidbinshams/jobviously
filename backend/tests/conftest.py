@@ -3,6 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app import limits
 from app.config import Settings
 from app.db import connect, init_db
 from app.deps import get_conn
@@ -21,6 +22,12 @@ def pinned_gemini_settings(monkeypatch):
     )
     monkeypatch.setattr(gemini, "get_settings", lambda: settings)
     monkeypatch.setattr(gemini, "RETRY_DELAY_S", 0)  # no real waiting in tests
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    """Every test starts with nobody having used anything, whatever other tests did."""
+    limits.limiter.reset()
 
 
 @pytest.fixture

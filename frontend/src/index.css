@@ -1139,3 +1139,34 @@ a.button {
   font-size: 0.875rem;
   color: var(--ink-soft);
 }
+
+/* Footer and long reading pages */
+
+.app-footer {
+  padding: 0 clamp(1rem, 4vw, 2rem) var(--space-6);
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.app-footer a {
+  color: var(--ink-soft);
+}
+
+.prose h2 {
+  font-size: 1.15rem;
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+.prose p,
+.prose li {
+  line-height: 1.6;
+}
+
+.prose ul {
+  padding-left: 1.25rem;
+  margin: var(--space-3) 0;
+}
+
+.prose li + li {
+  margin-top: var(--space-2);
+}

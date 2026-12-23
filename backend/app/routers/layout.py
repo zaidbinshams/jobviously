@@ -3,6 +3,7 @@ import re
 from fastapi import APIRouter, HTTPException, Response, UploadFile, status
 
 from app.deps import Conn, SessionId
+from app.limits import AI_LIMITS, BUILD_LIMITS
 from app.schemas.layout import CustomLayout, LayoutStatus
 from app.schemas.profile import Profile
 from app.services import latex_compile, latex_render, layout_check, layout_convert, layout_source, layout_store, profile_store
@@ -31,7 +32,7 @@ def read_layout(session_id: SessionId, conn: Conn) -> LayoutStatus:
     return LayoutStatus(custom=None if stored is None else stored.to_custom())
 
 
-@router.post("", response_model=CustomLayout, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=CustomLayout, status_code=status.HTTP_201_CREATED, dependencies=AI_LIMITS)
 def upload_layout(file: UploadFile, session_id: SessionId, conn: Conn) -> CustomLayout:
     """Turn an uploaded LaTeX resume (.tex) into a layout. Replaces an earlier one.
 
@@ -68,6 +69,7 @@ def delete_layout(session_id: SessionId, conn: Conn) -> Response:
 
 @router.get(
     "/preview",
+    dependencies=BUILD_LIMITS,
     response_class=Response,
     responses={200: {"content": {"application/pdf": {}}, "description": "The whole profile in the uploaded layout."}},
 )

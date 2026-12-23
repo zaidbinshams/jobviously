@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.body_limit import BodyLimitMiddleware
 from app.config import get_settings
 from app.db import init_db
-from app.routers import imports, jobs, layout, profile
+from app.routers import imports, jobs, layout, profile, session
 from app.services.gemini import GeminiError, gemini_error_handler
 
 settings = get_settings()
@@ -36,12 +37,15 @@ app.add_middleware(
     expose_headers=["X-Page-Count", "X-Fit-Changes", "X-Overflow-Lines", "Content-Disposition"],
 )
 
+app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_request_bytes)
+
 app.add_exception_handler(GeminiError, gemini_error_handler)
 
 app.include_router(profile.router)
 app.include_router(imports.router)
 app.include_router(jobs.router)
 app.include_router(layout.router)
+app.include_router(session.router)
 
 
 @app.get("/api/health", tags=["system"])

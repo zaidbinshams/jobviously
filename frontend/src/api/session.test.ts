@@ -42,3 +42,20 @@ describe('getSessionId', () => {
     vi.restoreAllMocks()
   })
 })
+
+describe('forgetSessionId', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('makes the next id a new one', async () => {
+    vi.resetModules()
+    const session = await import('./session.ts')
+    const first = session.getSessionId()
+
+    session.forgetSessionId()
+
+    expect(localStorage.getItem('jobviously.sessionId')).toBeNull()
+    expect(session.getSessionId()).not.toBe(first)
+  })
+})

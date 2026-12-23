@@ -2634,6 +2634,43 @@
           "profile import"
         ]
       }
+    },
+    "/api/session": {
+      "delete": {
+        "description": "Delete everything stored for this session: the profile, all jobs and tailored resumes, and the layout.\n\nThis cannot be undone. It is safe to call when nothing is stored.",
+        "operationId": "erase_session_api_session_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Erase Session",
+        "tags": [
+          "session"
+        ]
+      }
     }
   }
 }
