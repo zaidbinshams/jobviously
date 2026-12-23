@@ -3,7 +3,7 @@ import { getSessionId } from '../api/session.ts'
 import type { Backup } from '../api/types.ts'
 import { jsonResponse, mockApi, sampleProfile } from '../test/mockApi.ts'
 import { clearBackup, loadBackup, saveBackup } from './backupStore.ts'
-import { prepareData, resetStartForTests, startBackupSync } from './backupSync.ts'
+import { prepareData, resetStartForTests, startBackupSync, timing } from './backupSync.ts'
 import { notifyDataChanged } from './dataChanged.ts'
 
 const EMPTY: Backup = { version: 1, saved_at: '2026-12-23T05:00:00Z', profile: null, jobs: [] }
@@ -84,7 +84,8 @@ describe('start-up', () => {
     expect(await loadBackup(getSessionId())).toEqual(WITH_DATA)
   })
 
-  it('opens the app as usual when the server cannot be reached', async () => {
+  it('opens the app as usual when the server cannot be reached for good', async () => {
+    timing.stopRetryingAfterMs = 0
     await saveBackup(getSessionId(), WITH_DATA)
     mockApi({
       'GET /api/session/export': () => {
@@ -94,6 +95,52 @@ describe('start-up', () => {
 
     expect((await prepareData()).restored).toBeNull()
     expect(await loadBackup(getSessionId())).toEqual(WITH_DATA)
+  })
+
+  it('keeps trying while the server wakes up, then puts the copy back', async () => {
+    timing.retryDelayMs = 1
+    await saveBackup(getSessionId(), WITH_DATA)
+    let asked = 0
+    const { calls } = mockApi({
+      'GET /api/session/export': () => {
+        asked += 1
+        if (asked === 1) throw new TypeError('Failed to fetch') // the sleeping server's proxy answers without CORS headers
+        if (asked === 2) return jsonResponse({ detail: 'Bad gateway' }, 502)
+        return jsonResponse(EMPTY)
+      },
+      'PUT /api/session/restore': restoreOk,
+    })
+
+    const result = await prepareData()
+
+    expect(result.restored).toEqual(WITH_DATA)
+    expect(asked).toBe(3)
+    expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1)
+  })
+
+  it('tries the restore again when the server drops out in the middle of it', async () => {
+    timing.retryDelayMs = 1
+    await saveBackup(getSessionId(), WITH_DATA)
+    let puts = 0
+    mockApi({
+      ...serverHolds(EMPTY),
+      'PUT /api/session/restore': () => {
+        puts += 1
+        return puts === 1 ? jsonResponse({ detail: 'Service unavailable' }, 503) : restoreOk()
+      },
+    })
+
+    expect((await prepareData()).restored).toEqual(WITH_DATA)
+    expect(puts).toBe(2)
+  })
+
+  it('does not keep retrying when the server refuses the request itself', async () => {
+    timing.retryDelayMs = 1
+    await saveBackup(getSessionId(), WITH_DATA)
+    const { calls } = mockApi({ 'GET /api/session/export': () => jsonResponse({ detail: 'Too many requests' }, 429) })
+
+    expect((await prepareData()).restored).toBeNull()
+    expect(calls.filter((call) => call.path === '/api/session/export')).toHaveLength(1)
   })
 
   it('runs only once, however many times it is asked', async () => {

@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useEffect } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getSessionId } from '../api/session.ts'
 import type { Backup } from '../api/types.ts'
 import { clearBackup, saveBackup } from '../lib/backupStore.ts'
-import { resetStartForTests } from '../lib/backupSync.ts'
+import { resetStartForTests, timing } from '../lib/backupSync.ts'
 import { jsonResponse, mockApi, sampleProfile } from '../test/mockApi.ts'
 import Boot from './Boot.tsx'
 
@@ -32,6 +33,7 @@ describe('opening the app', () => {
   })
 
   it('opens the app even when the server cannot be reached', async () => {
+    timing.stopRetryingAfterMs = 0
     mockApi({
       'GET /api/session/export': () => {
         throw new TypeError('Failed to fetch')
@@ -66,5 +68,49 @@ describe('opening the app', () => {
 
     expect(screen.queryByText('Your data was put back.')).not.toBeInTheDocument()
     expect(screen.getByText('The app')).toBeInTheDocument()
+  })
+
+  it('rebuilds the app when the copy is put back after the app was already showing', async () => {
+    timing.startTimeoutMs = 30
+    timing.retryDelayMs = 40
+    await saveBackup(getSessionId(), WITH_DATA)
+    let asked = 0
+    mockApi({
+      'GET /api/session/export': () => {
+        asked += 1
+        if (asked < 3) throw new TypeError('Failed to fetch')
+        return jsonResponse(EMPTY)
+      },
+      'PUT /api/session/restore': () => new Response(null, { status: 204 }),
+    })
+    let builds = 0
+    function Probe() {
+      useEffect(() => {
+        builds += 1
+      }, [])
+      return <p>The app</p>
+    }
+
+    render(
+      <Boot>
+        <Probe />
+      </Boot>,
+    )
+
+    expect(await screen.findByText('The app')).toBeInTheDocument()
+    expect(screen.queryByText('Your data was put back.')).not.toBeInTheDocument()
+    expect(await screen.findByText('Your data was put back.')).toBeInTheDocument()
+    expect(builds).toBe(2)
+  })
+
+  it('tells people their data will be put back while it waits', () => {
+    mockApi({ 'GET /api/session/export': () => new Promise<Response>(() => {}) })
+    render(
+      <Boot>
+        <p>The app</p>
+      </Boot>,
+    )
+
+    expect(screen.getByText(/saved data is put back automatically/)).toBeInTheDocument()
   })
 })
