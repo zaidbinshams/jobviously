@@ -4,7 +4,7 @@ Jobviously helps students and early-career job seekers apply faster. Upload your
 description, see how you match, and get a one-page resume tailored to that job, **without inventing anything
 that isn't in your profile**.
 
-> **Live demo:** _add the address here after deploying (see [docs/deploy.md](docs/deploy.md))._
+> **Live demo:** https://jobviously.pages.dev (to run your own copy, see [docs/deploy.md](docs/deploy.md)).
 > The demo runs on free hosting: the first visit after a quiet period can take about a minute to wake up.
 
 ## What it does

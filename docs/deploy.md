@@ -20,6 +20,10 @@ Read these four facts first. They shape how the demo behaves:
 In [Google AI Studio](https://aistudio.google.com/), create an API key in a project that has no billing. Note the
 free-tier terms in the README (Privacy section): they apply to everyone who uses your demo.
 
+Free-tier quotas are per project, so use a project **only for the demo**. Otherwise your own testing uses up the
+requests your visitors need. The strongest models allow only about 20 requests a day; the Lite model allows
+about 500. Check the current numbers on the AI Studio "Rate limits" page and set the values in step 2 below them.
+
 ## 2. Backend on Render
 
 1. Render dashboard → **New → Web Service** → connect your GitHub account and choose the `jobviously` repo.
@@ -37,8 +41,14 @@ free-tier terms in the README (Privacy section): they apply to everyone who uses
    | `GEMINI_API_KEY` | your key |
    | `ALLOWED_ORIGINS` | your Cloudflare Pages address, set in step 4 (for now `http://localhost:5173`) |
    | `MAX_HEAVY_JOBS` | `1` |
-   | `AI_DAILY_LIMIT` | a little below your key's daily quota (the default is 150) |
-   | `TRUSTED_PROXY_HOPS` | leave out for now, set in step 5 |
+   | `GEMINI_MODEL` | `gemini-3.5-flash-lite` (the model with the biggest free daily quota) |
+   | `GEMINI_FALLBACK_MODELS` | `gemini-3.6-flash,gemini-3.8-flash` (tried in this order if the first one fails) |
+   | `AI_DAILY_LIMIT` | a little below your key's daily quota (the default is 150; 100 works for Lite) |
+   | `RATE_AI_PER_HOUR` | `8` (AI requests per visitor per hour; the default is 30) |
+   | `TRUSTED_PROXY_HOPS` | leave out for now, set in step 5 (it ends up as `3` on Render) |
+
+   Render does not read your laptop's `.env`. A setting that is missing here uses the built-in default, so
+   copy over every value you rely on (especially the Gemini model names).
 
    You do not need to set `PORT`: Render sets it and the container follows it.
 4. **Create Web Service.** The first build is slow (about 5 to 10 minutes): it downloads Tectonic and the LaTeX
@@ -85,12 +95,15 @@ The limits count requests per visitor address. Behind Render's proxies, the real
    ```bash
    curl -s -H "X-Forwarded-For: 6.6.6.6" https://<your-service>.onrender.com/api/client-address
    ```
-3. Look at `forwarded_for` in the answer: your real address is one of the entries after `6.6.6.6`. If it is the last
-   entry, use `TRUSTED_PROXY_HOPS=1`; if there is one more entry after it, use `2`.
+3. Look at `forwarded_for` in the answer and find **your own address** in it. Count its position from the right:
+   if it is the last entry, use `TRUSTED_PROXY_HOPS=1`; if there is one more entry after it, use `2`; if there are
+   two more, use `3`. On Render the answer looks like `6.6.6.6, <your address>, <Cloudflare address>, <Render
+   address>`, so the value is `3`: Cloudflare and Render each add one entry.
 4. Set it in Render, wait for the redeploy, run the command again, and check that `address` is **your** address and
    not `6.6.6.6` or a Render or Cloudflare address.
 
 If you cannot get it right, leave it at `0`: all visitors then share one set of limits, which is safe but strict.
+Do not leave the variable in Render with an empty value; delete it instead.
 
 ## 6. First checks
 
