@@ -7,6 +7,10 @@ that isn't in your profile**.
 > **Live demo:** https://jobviously.pages.dev (to run your own copy, see [docs/deploy.md](docs/deploy.md)).
 > The demo runs on free hosting: the first visit after a quiet period can take about a minute to wake up.
 
+![Jobviously demo: importing a resume, matching it to a job and reviewing the tailored bullets](docs/demo.gif)
+
+*Recorded with a fictional resume and job. Waiting times are shortened.*
+
 ## What it does
 
 1. **Import your resume** as a PDF, or as a scan or photo (PNG, JPEG, WebP). Jobviously turns it into a
@@ -110,11 +114,14 @@ The step-by-step guide is in **[docs/deploy.md](docs/deploy.md)**.
 
 - `backend/`: FastAPI app (`app/routers`, `app/services`, `app/schemas`), tests and Dockerfile
 - `frontend/`: React app (`src/components`, `src/api`, `src/lib`) and nginx config
-- `docs/`: `openapi.json` (generated API description) and `deploy.md`
+- `docs/`: `openapi.json` (generated API description), `deploy.md` and the demo recording
 - `docker-compose.yml`: the whole app on one machine
 
-## Not built yet
+## Roadmap
 
-- Optional drafts of cover messages (planned, off by default)
+- Optional cover message drafts (off by default)
 - Word (.docx) resume import
-- A final design pass on colours and fonts
+
+## License
+
+Released under the [MIT License](LICENSE).

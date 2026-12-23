@@ -1,9 +1,13 @@
 # Deploying Jobviously for free
 
-The backend runs on **Render** (free web service, built from `backend/Dockerfile`) and the frontend on
-**Cloudflare Pages**. Both are set up from your GitHub repo, so every push to `main` redeploys.
+This guide is for anyone who wants to host their own copy of Jobviously. Start by forking the repository on GitHub,
+because both hosting services deploy from a repository in your own account.
 
-Read these four facts first. They shape how the demo behaves:
+The backend runs on **Render** (free web service, built from `backend/Dockerfile`) and the frontend on
+**Cloudflare Pages**. Both are connected to the fork, so every push to its `main` branch
+redeploys the app.
+
+Four things shape how a free deployment behaves:
 
 1. **The backend sleeps** after about 15 minutes without visits and takes around a minute to wake. The app shows
    "Starting Jobviously…" while it waits.
@@ -11,27 +15,28 @@ Read these four facts first. They shape how the demo behaves:
    sleeps or redeploys. Jobviously handles this: each browser keeps a copy of its user's data and puts it back
    automatically (the uploaded resume layout is the one thing that is not copied).
 3. **Memory is tight.** A free instance has 512 MB. Reading a scanned resume and building a PDF are the heaviest
-   steps, so allow only one at a time (`MAX_HEAVY_JOBS=1` below). Watch the first few uses (step 6).
+   steps, so allow only one at a time (`MAX_HEAVY_JOBS=1` below). Step 6 explains how to check memory use.
 4. **The Gemini key is the thing worth protecting.** Use a key from a project with **no billing attached**, so it can
    never cost money, and keep `AI_DAILY_LIMIT` below the daily quota shown for it in Google AI Studio.
 
 ## 1. Gemini key
 
 In [Google AI Studio](https://aistudio.google.com/), create an API key in a project that has no billing. Note the
-free-tier terms in the README (Privacy section): they apply to everyone who uses your demo.
+free-tier terms in the [README](../README.md#privacy-limits-and-googles-free-tier-terms): they apply to everyone who
+uses the deployed app.
 
-Free-tier quotas are per project, so use a project **only for the demo**. Otherwise your own testing uses up the
-requests your visitors need. The strongest models allow only about 20 requests a day; the Lite model allows
+Free-tier quotas are per project, so use a project **only for this deployment**. Otherwise local testing uses up the
+requests that visitors need. The strongest models allow only about 20 requests a day; the Lite model allows
 about 500. Check the current numbers on the AI Studio "Rate limits" page and set the values in step 2 below them.
 
 ## 2. Backend on Render
 
-1. Render dashboard → **New → Web Service** → connect your GitHub account and choose the `jobviously` repo.
+1. Render dashboard → **New → Web Service** → connect your GitHub account and choose the forked repo.
 2. Settings:
    - **Language:** Docker
    - **Branch:** `main`
    - **Root Directory:** `backend` (the Dockerfile is `backend/Dockerfile`)
-   - **Region:** the one closest to your users (for India, Singapore)
+   - **Region:** the one closest to the expected users
    - **Instance type:** Free
    - **Health Check Path:** `/api/health`
 3. **Environment variables** (Advanced):
@@ -47,8 +52,8 @@ about 500. Check the current numbers on the AI Studio "Rate limits" page and set
    | `RATE_AI_PER_HOUR` | `8` (AI requests per visitor per hour; the default is 30) |
    | `TRUSTED_PROXY_HOPS` | leave out for now, set in step 5 (it ends up as `3` on Render) |
 
-   Render does not read your laptop's `.env`. A setting that is missing here uses the built-in default, so
-   copy over every value you rely on (especially the Gemini model names).
+   Render does not read a local `.env` file. A setting that is missing here uses the built-in default, so
+   add every value that should differ from it (especially the Gemini model names).
 
    You do not need to set `PORT`: Render sets it and the container follows it.
 4. **Create Web Service.** The first build is slow (about 5 to 10 minutes): it downloads Tectonic and the LaTeX
@@ -57,7 +62,7 @@ about 500. Check the current numbers on the AI Studio "Rate limits" page and set
 
 ## 3. Frontend on Cloudflare Pages
 
-1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git** → choose the repo.
+1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git** → choose the forked repo.
 2. Settings:
    - **Project name:** this becomes the address (`<name>.pages.dev`), so pick it carefully
    - **Production branch:** `main`
@@ -79,7 +84,7 @@ about 500. Check the current numbers on the AI Studio "Rate limits" page and set
 ## 4. Let the frontend call the backend
 
 Back in Render → your service → **Environment**, set `ALLOWED_ORIGINS` to exactly your Pages address, for example
-`https://jobviously.pages.dev` (no trailing slash, no path). Save. Render redeploys.
+`https://<name>.pages.dev` (no trailing slash, no path). Save. Render redeploys.
 
 Open your Pages address. The status line should say "Connected to the server". If it says "Can't reach the server"
 right after a quiet period, wait a minute and press **Check again**.
@@ -102,7 +107,7 @@ The limits count requests per visitor address. Behind Render's proxies, the real
 4. Set it in Render, wait for the redeploy, run the command again, and check that `address` is **your** address and
    not `6.6.6.6` or a Render or Cloudflare address.
 
-If you cannot get it right, leave it at `0`: all visitors then share one set of limits, which is safe but strict.
+If the right value is unclear, leave it at `0`: all visitors then share one set of limits, which is safe but strict.
 Do not leave the variable in Render with an empty value; delete it instead.
 
 ## 6. First checks
@@ -119,5 +124,5 @@ Do not leave the variable in Render with an empty value; delete it instead.
   browser copy.
 - Preview deployments from other branches get other addresses that `ALLOWED_ORIGINS` does not list, so they cannot
   call the backend. Turn previews off in Pages or add those addresses to the setting (comma-separated).
-- If you outgrow this (you want data to survive on the server, or no cold start), the same Dockerfile runs on any
-  host with a disk, for example a small VM. Put a persistent volume at `/data`.
+- For data that survives on the server, or to avoid cold starts, the same Dockerfile runs on any host with a disk,
+  for example a small VM. Put a persistent volume at `/data`.
