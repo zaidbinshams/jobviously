@@ -1170,3 +1170,15 @@ a.button {
 .prose li + li {
   margin-top: var(--space-2);
 }
+
+/* The note shown once when the browser's copy was put back on a reset server */
+
+.restore-notice {
+  width: min(44rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  margin: var(--space-5) auto 0;
+}
+
+.restore-notice .button {
+  margin-top: var(--space-3);
+}

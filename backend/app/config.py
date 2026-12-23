@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     max_heavy_jobs: int = 2
     # Largest request body the server accepts, in bytes. The biggest upload is 5 MB, plus the form around it.
     max_request_bytes: int = 6 * 1024 * 1024
+    # Largest body for restoring a browser's saved copy of its data (profile, jobs and tailored resumes together).
+    max_backup_bytes: int = 16 * 1024 * 1024
     # How many proxies sit between the visitor and this server (0 = none, so X-Forwarded-For is ignored).
     # With nginx in front (docker compose) this is 1. Only set it when a proxy really adds that header,
     # because a visitor can send the header too.

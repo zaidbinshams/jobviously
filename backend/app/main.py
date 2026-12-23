@@ -37,7 +37,11 @@ app.add_middleware(
     expose_headers=["X-Page-Count", "X-Fit-Changes", "X-Overflow-Lines", "Content-Disposition"],
 )
 
-app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_request_bytes)
+app.add_middleware(
+    BodyLimitMiddleware,
+    max_bytes=settings.max_request_bytes,
+    larger={"/api/session/restore": settings.max_backup_bytes},
+)
 
 app.add_exception_handler(GeminiError, gemini_error_handler)
 

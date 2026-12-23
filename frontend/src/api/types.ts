@@ -241,6 +241,35 @@ export type TailoringSummary = {
   overview: string
 }
 
+/** One saved version of a tailored resume, inside a backup. */
+export type BackupTailoring = {
+  id: string
+  created_at: string
+  resume: TailoredResume
+}
+
+/** A saved job with its skill choices and tailored versions, inside a backup. */
+export type BackupJob = {
+  id: string
+  title: string
+  company: string
+  text: string
+  created_at: string
+  updated_at: string
+  skill_choices: Record<string, SkillChoice>
+  /** Oldest first. */
+  tailorings: BackupTailoring[]
+}
+
+/** Everything restorable about one browser's data: the copy the server hands out and takes back. */
+export type Backup = {
+  version: number
+  saved_at: string
+  profile: Profile | null
+  /** Oldest first. */
+  jobs: BackupJob[]
+}
+
 /** A resume layout the user uploaded as LaTeX. The template made from it stays on the server. */
 export type CustomLayout = {
   /** The name of the file that was uploaded. */
@@ -376,6 +405,27 @@ export const SCHEMA_FIELDS = {
     bullets_reworded: true,
     overview: true,
   } satisfies Record<keyof TailoringSummary, true>,
+  Backup: {
+    version: true,
+    saved_at: true,
+    profile: true,
+    jobs: true,
+  } satisfies Record<keyof Backup, true>,
+  BackupJob: {
+    id: true,
+    title: true,
+    company: true,
+    text: true,
+    created_at: true,
+    updated_at: true,
+    skill_choices: true,
+    tailorings: true,
+  } satisfies Record<keyof BackupJob, true>,
+  BackupTailoring: {
+    id: true,
+    created_at: true,
+    resume: true,
+  } satisfies Record<keyof BackupTailoring, true>,
   CustomLayout: {
     name: true,
     created_at: true,

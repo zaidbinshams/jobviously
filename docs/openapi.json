@@ -28,6 +28,139 @@
         "title": "Achievement",
         "type": "object"
       },
+      "Backup": {
+        "additionalProperties": false,
+        "description": "Everything restorable about one session. `version` lets later versions of the app read old snapshots.",
+        "properties": {
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/BackupJob"
+            },
+            "maxItems": 50,
+            "title": "Jobs",
+            "type": "array"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Profile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "saved_at"
+        ],
+        "title": "Backup",
+        "type": "object"
+      },
+      "BackupJob": {
+        "additionalProperties": false,
+        "properties": {
+          "company": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Company",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9]{6,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "skill_choices": {
+            "additionalProperties": {
+              "enum": [
+                "this_job",
+                "ignored"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 300,
+            "title": "Skill Choices",
+            "type": "object"
+          },
+          "tailorings": {
+            "items": {
+              "$ref": "#/components/schemas/BackupTailoring"
+            },
+            "maxItems": 10,
+            "title": "Tailorings",
+            "type": "array"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 30,
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "text",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BackupJob",
+        "type": "object"
+      },
+      "BackupTailoring": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[A-Za-z0-9]{6,32}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "resume": {
+            "$ref": "#/components/schemas/TailoredResume"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "resume"
+        ],
+        "title": "BackupTailoring",
+        "type": "object"
+      },
       "Body_extract_job_text_api_jobs_extract_text_post": {
         "properties": {
           "file": {
@@ -2667,6 +2800,100 @@
           }
         },
         "summary": "Erase Session",
+        "tags": [
+          "session"
+        ]
+      }
+    },
+    "/api/session/export": {
+      "get": {
+        "description": "Everything restorable about this session as one snapshot: the profile, jobs, skill choices and tailored resumes.\n\nThe browser keeps the latest snapshot so it can put it back if the server is reset. The uploaded layout is not\nincluded. An empty session gives an empty snapshot.",
+        "operationId": "export_session_api_session_export_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Session",
+        "tags": [
+          "session"
+        ]
+      }
+    },
+    "/api/session/restore": {
+      "put": {
+        "description": "Put a snapshot from /export back into a session that has nothing saved. All of it is saved, or none of it.\n\nRefused with 409 when the session already has a profile or any job, so a restore can never overwrite\nnewer work.",
+        "operationId": "restore_session_api_session_restore_put",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-session-id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,64}$",
+              "title": "X-Session-Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Backup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "This session already has saved data, or an id in the snapshot is taken."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Session",
         "tags": [
           "session"
         ]

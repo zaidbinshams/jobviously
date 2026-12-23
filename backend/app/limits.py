@@ -133,6 +133,16 @@ def limit_build(request: Request) -> None:
         raise _refuse(blocked)
 
 
+RESTORES_PER_HOUR = 20
+
+
+def limit_restore(request: Request) -> None:
+    """For restoring a saved copy: a few a visitor needs after a server reset, never many."""
+    blocked = limiter.hit([Rule(f"restore:{client_ip(request)}", RESTORES_PER_HOUR, HOUR_S)])
+    if blocked is not None:
+        raise _refuse(blocked)
+
+
 _slots = threading.Semaphore(get_settings().max_heavy_jobs)
 
 

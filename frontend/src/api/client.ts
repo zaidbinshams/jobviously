@@ -1,3 +1,4 @@
+import { notifyDataChanged } from '../lib/dataChanged.ts'
 import { getSessionId } from './session.ts'
 
 // In development this is empty and the Vite proxy forwards /api to the backend.
@@ -40,6 +41,8 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null
     throw new ApiError(response.status, describeDetail(body?.detail, response.status))
   }
+  // Anything but a read may have changed what the server keeps, so the browser's saved copy is due an update.
+  if ((init.method ?? 'GET').toUpperCase() !== 'GET') notifyDataChanged(path)
   return response
 }
 

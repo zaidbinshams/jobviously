@@ -42,8 +42,13 @@ export default function PrivacyPage() {
         the profile built from them are kept.
       </p>
       <p>
-        This is a free demo server. It can be restarted or reset at any time, which erases what is saved. Keep
-        your own copy of anything you care about.
+        This is a free demo server. It can be restarted or reset at any time, which erases what is saved.
+      </p>
+      <p>
+        To make up for that, this browser also keeps its own copy of your profile, jobs and tailored resumes in
+        its site storage (IndexedDB). The copy stays on this device. If the server has been reset, the copy is
+        put back the next time you open Jobviously. A resume layout you uploaded is not copied, so upload it
+        again. Clearing this site’s data in your browser removes the copy.
       </p>
 
       <h2>What is sent to Google</h2>
@@ -81,8 +86,8 @@ export default function PrivacyPage() {
 
       <h2>Erase everything</h2>
       <p>
-        This deletes your profile, all your jobs and tailored resumes and your layout from the server, and
-        gives this browser a new random code. It can’t be undone.
+        This deletes your profile, all your jobs and tailored resumes and your layout from the server and
+        deletes this browser’s copy, then gives this browser a new random code. It can’t be undone.
       </p>
 
       {error && (
@@ -103,7 +108,7 @@ export default function PrivacyPage() {
       {confirming && (
         <ConfirmDialog
           title="Delete all your data?"
-          message="Your profile, jobs, tailored resumes and layout will be erased from the server. This can’t be undone."
+          message="Your profile, jobs, tailored resumes and layout will be erased from the server and from this browser. This can’t be undone."
           keepLabel="Keep my data"
           confirmLabel="Delete everything"
           onKeep={() => setConfirming(false)}

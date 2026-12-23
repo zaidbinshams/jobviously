@@ -34,6 +34,14 @@ describe('the privacy page', () => {
     expect(screen.getByText(/aged 18 or over/)).toBeInTheDocument()
   })
 
+  it('says the browser keeps its own copy, and that deleting removes it too', async () => {
+    mockApi()
+    renderApp('/privacy')
+
+    expect(await screen.findByText(/this browser also keeps its own copy/)).toBeInTheDocument()
+    expect(screen.getByText(/deletes this browser’s copy/)).toBeInTheDocument()
+  })
+
   it('erases everything only after a confirmation, then starts the app again with a new code', async () => {
     const before = getSessionId()
     const { calls } = mockApi({ 'DELETE /api/session': erased })
