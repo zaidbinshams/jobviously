@@ -79,9 +79,13 @@ export default function PrivacyPage() {
 
       <h2>What is not kept</h2>
       <p>
-        There are no ads, no trackers and no analytics. To stop one person from using up the free allowance,
-        the server counts requests per visitor address in memory, for up to a day. The count is not written to
-        disk. The hosting service may keep its own ordinary request logs.
+        There are no ads and no analytics. To stop one person from using up the free allowance, the server
+        counts requests per visitor address in memory, for up to a day. The count is not written to disk.
+      </p>
+      <p>
+        The pages are served by Cloudflare and the server runs on Render, and both may keep their own ordinary
+        request logs. The page’s fonts are loaded from Google Fonts, so Google also sees your address and browser
+        details when the page opens.
       </p>
 
       <h2>Erase everything</h2>

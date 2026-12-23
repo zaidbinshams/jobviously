@@ -1444,6 +1444,39 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/client-address": {
+      "get": {
+        "description": "Which address the rate limits count this request under, and how it was worked out.\n\nUsed once after deploying, to check TRUSTED_PROXY_HOPS: the address returned must be your own, even when you\nsend a made-up X-Forwarded-For header. It only ever shows the caller's own address.",
+        "operationId": "client_address_api_client_address_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "title": "Response Client Address Api Client Address Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Client Address",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "description": "Used to check that the API is up (also handy for hosting platforms).",

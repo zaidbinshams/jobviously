@@ -28,7 +28,7 @@ describe('server status', () => {
     renderApp()
 
     expect(await screen.findByText("Can't reach the server")).toBeInTheDocument()
-    expect(screen.getByText('uvicorn app.main:app --reload')).toBeInTheDocument()
+    expect(screen.getByText(/may still be waking up/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument()
   })
 

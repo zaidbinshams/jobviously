@@ -124,8 +124,8 @@ export default function App() {
         {status === 'unreachable' && (
           <div className="banner">
             <p className="banner-text">
-              Start it from the backend folder with <code>uvicorn app.main:app --reload</code>, then
-              check again.
+              The server is not answering. If nobody has used Jobviously for a while, it may still be waking up,
+              which can take up to a minute. Wait a moment, then check again.
             </p>
             <button className="button" type="button" onClick={recheck}>
               Check again

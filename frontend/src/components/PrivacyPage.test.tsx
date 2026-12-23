@@ -34,6 +34,14 @@ describe('the privacy page', () => {
     expect(screen.getByText(/aged 18 or over/)).toBeInTheDocument()
   })
 
+  it('says who else sees a visit: the hosts and Google Fonts', async () => {
+    mockApi()
+    renderApp('/privacy')
+
+    expect(await screen.findByText(/fonts are loaded from Google Fonts/)).toBeInTheDocument()
+    expect(screen.getByText(/served by Cloudflare and the server runs on Render/)).toBeInTheDocument()
+  })
+
   it('says the browser keeps its own copy, and that deleting removes it too', async () => {
     mockApi()
     renderApp('/privacy')

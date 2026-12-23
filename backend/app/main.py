@@ -1,11 +1,12 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.body_limit import BodyLimitMiddleware
 from app.config import get_settings
 from app.db import init_db
+from app.limits import client_ip
 from app.routers import imports, jobs, layout, profile, session
 from app.services.gemini import GeminiError, gemini_error_handler
 
@@ -27,6 +28,14 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# Middleware added later wraps the ones added earlier. The size limit goes first so CORS wraps it: a refusal for
+# a too-large upload then still carries the CORS headers, and a page on another address can read its message.
+app.add_middleware(
+    BodyLimitMiddleware,
+    max_bytes=settings.max_request_bytes,
+    larger={"/api/session/restore": settings.max_backup_bytes},
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -35,12 +44,6 @@ app.add_middleware(
     allow_headers=["*"],
     # Headers the page reads from a PDF download (the browser hides other headers from scripts).
     expose_headers=["X-Page-Count", "X-Fit-Changes", "X-Overflow-Lines", "Content-Disposition"],
-)
-
-app.add_middleware(
-    BodyLimitMiddleware,
-    max_bytes=settings.max_request_bytes,
-    larger={"/api/session/restore": settings.max_backup_bytes},
 )
 
 app.add_exception_handler(GeminiError, gemini_error_handler)
@@ -56,3 +59,18 @@ app.include_router(session.router)
 def health() -> dict[str, str]:
     """Used to check that the API is up (also handy for hosting platforms)."""
     return {"status": "ok", "app": "Jobviously"}
+
+
+@app.get("/api/client-address", tags=["system"])
+def client_address(request: Request) -> dict[str, str | int]:
+    """Which address the rate limits count this request under, and how it was worked out.
+
+    Used once after deploying, to check TRUSTED_PROXY_HOPS: the address returned must be your own, even when you
+    send a made-up X-Forwarded-For header. It only ever shows the caller's own address.
+    """
+    return {
+        "address": client_ip(request),
+        "connection": request.client.host if request.client else "unknown",
+        "forwarded_for": request.headers.get("x-forwarded-for", ""),
+        "trusted_proxy_hops": settings.trusted_proxy_hops,
+    }
