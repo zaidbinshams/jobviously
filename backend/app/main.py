@@ -1,7 +1,10 @@
+import logging
+import sqlite3
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.body_limit import BodyLimitMiddleware
 from app.config import get_settings
@@ -11,6 +14,7 @@ from app.routers import imports, jobs, layout, profile, session
 from app.services.gemini import GeminiError, gemini_error_handler
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -47,6 +51,14 @@ app.add_middleware(
 )
 
 app.add_exception_handler(GeminiError, gemini_error_handler)
+
+
+@app.exception_handler(sqlite3.OperationalError)
+def database_error_handler(_: Request, error: sqlite3.OperationalError) -> JSONResponse:
+    """The database is on another server, so it can be out of reach for a moment."""
+    logger.error("Database error: %s", error)
+    return JSONResponse({"detail": "Saved data is not available right now. Please try again in a minute."}, 503)
+
 
 app.include_router(profile.router)
 app.include_router(imports.router)

@@ -1,10 +1,15 @@
-"""SQLite setup using Python's built-in sqlite3 (no extra dependency)."""
+"""Database setup: a local SQLite file, or Turso (SQLite in the cloud) when TURSO_DATABASE_URL is set.
+
+A free Render server loses its files whenever it sleeps, so the live demo uses Turso. Everything else uses the file.
+"""
 
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import cast
 
 from app.config import get_settings
+from app.turso import TursoConnection
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profile (
@@ -68,7 +73,14 @@ def get_db_path() -> Path:
 
 
 def connect(path: Path | None = None) -> sqlite3.Connection:
-    """Open a connection, creating the data folder if needed."""
+    """Open a connection. With a path, always to that local file, creating its folder if needed."""
+    settings = get_settings()
+    if path is None and settings.turso_database_url:
+        # Not a real sqlite3.Connection, but it offers everything this app uses of one.
+        return cast(
+            sqlite3.Connection,
+            TursoConnection(settings.turso_database_url, settings.turso_auth_token.get_secret_value()),
+        )
     path = path or get_db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     # check_same_thread=False: FastAPI may open the connection in one worker

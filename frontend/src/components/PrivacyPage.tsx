@@ -42,11 +42,13 @@ export default function PrivacyPage() {
         the profile built from them are kept.
       </p>
       <p>
-        This is a free demo server. It can be restarted or reset at any time, which erases what is saved.
+        This demo saves it in a database hosted by Turso, a cloud database company. It stays there until you
+        erase it with the button on this page. If you clear this site’s data in your browser first, the random
+        code is lost, and with it the way to erase what is on the server.
       </p>
       <p>
-        To make up for that, this browser also keeps its own copy of your profile, jobs and tailored resumes in
-        its site storage (IndexedDB). The copy stays on this device. If the server has been reset, the copy is
+        As a backup, this browser also keeps its own copy of your profile, jobs and tailored resumes in its site
+        storage (IndexedDB). The copy stays on this device. If the server ever loses your data, the copy is
         put back the next time you open Jobviously. A resume layout you uploaded is not copied, so upload it
         again. Clearing this site’s data in your browser removes the copy.
       </p>

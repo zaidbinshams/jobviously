@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/app/config.py -> parents[2] is the repo root, where .env lives
@@ -15,6 +16,10 @@ class Settings(BaseSettings):
     # Comma-separated models to try, in order, if the main model keeps failing.
     gemini_fallback_models: str = ""
     database_url: str = "sqlite:///./data/app.db"
+    # When set, everything is saved in this Turso database instead of the local SQLite file.
+    turso_database_url: str = ""
+    # SecretStr prints as "**********", so the token can't leak into logs.
+    turso_auth_token: SecretStr = SecretStr("")
     allowed_origins: str = "http://localhost:5173"
 
     # --- Limits that keep a free public demo from being drained (see app/limits.py) ---

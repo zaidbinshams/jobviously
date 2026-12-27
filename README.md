@@ -24,7 +24,7 @@ that isn't in your profile**.
 5. **Get the resume:** a one-page PDF and its LaTeX source, a word-by-word diff of what changed and why, and
    saved versions per job. You can also upload your own LaTeX layout.
 6. **Your data stays yours:** no accounts, a "Delete all my data" button, and a copy kept in your browser in case
-   the free server is reset.
+   the server ever loses it.
 
 ## How it stays honest
 
@@ -102,7 +102,9 @@ The step-by-step guide is in **[docs/deploy.md](docs/deploy.md)**.
 ## Privacy, limits and Google's free-tier terms
 
 - There are no accounts. Data is tied to a random code kept in the browser and can be erased from the Privacy
-  page. The browser also keeps its own copy, restored automatically if the free server was reset.
+  page. The live demo saves it in a [Turso](https://turso.tech) database until it is erased; your own copy of the
+  app uses a local SQLite file unless you set up Turso. The browser also keeps a copy, restored automatically if
+  the server loses the data.
 - Jobviously sends resume and job text to Google's Gemini API. On the **free tier**, Google may use that content
   to improve its products, human reviewers may read it, and Google says not to send sensitive or personal
   information. Free-tier clients must not be offered in the EEA, Switzerland or the UK, and users must be 18 or
